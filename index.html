@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC health portal</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#faf8f6,#15110f);--band:light-dark(#ffe3dc,#2a1c18);--panel:light-dark(#fff,#1f1915);
+  --ink:light-dark(#1a1817,#f2ece8);--muted:light-dark(#5f5753,#b3aaa5);--line:light-dark(#e6dfda,#3a302b);
+  --teal:light-dark(#0d7680,#4fb3bc);--ok:light-dark(#1d7a3e,#4cc27a);--warn:light-dark(#b36b00,#f0a63a);--bad:light-dark(#990f3d,#ff5c8a);--off:light-dark(#8a827d,#7d7570)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit}
+[hidden]{display:none!important}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.band{background:var(--band);padding:22px 0 26px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-weight:800;font-size:15px;letter-spacing:.01em}
+.who{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:14px}
+h1{font-weight:800;font-size:clamp(30px,4.5vw,48px);line-height:1.05;margin:18px 0 6px}
+.lede{font-size:19px;margin:0;color:var(--muted)}.lede b{color:var(--ink)}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer}
+.btn.primary{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:500}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+select,input[type=search]{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 10px;min-height:44px;font-size:16px}
+section{margin:28px 0}
+h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-size:14px;margin:0 0 14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.empty{color:var(--muted);margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- Signed out -->
+<main id="signin" hidden>
+  <div class="band"><div class="wrap">
+    <div class="brand">PC health portal</div>
+    <h1>See how every PC is doing, in one place.</h1>
+    <p class="lede">Health, alerts, hardware and software for the PCs your IT team looks after.</p>
+  </div></div>
+  <div class="wrap" style="padding-top:28px">
+    <div class="card" style="max-width:440px">
+      <h2>Sign in</h2>
+      <p class="note">Use the work account your IT provider registered for you.</p>
+      <p><button class="btn primary" id="google">Continue with Google</button></p>
+      <p class="note" id="signin-msg" role="status"></p>
+    </div>
+  </div>
+</main>
+
+<!-- Signed in, no access -->
+<main id="noaccess" hidden>
+  <div class="band"><div class="wrap">
+    <div class="top"><div class="brand">PC health portal</div><div class="who"><span class="me"></span><button class="btn signout">Sign out</button></div></div>
+    <h1>No access yet</h1>
+    <p class="lede">This account isn't registered for any company. Ask your IT provider to add it, then sign in again.</p>
+  </div></div>
+</main>
+
+<!-- Signed in -->
+<div id="app" hidden>
+  <div class="band"><div class="wrap">
+    <div class="top">
+      <div class="brand">PC health portal</div>
+      <div class="who">
+        <select id="client" aria-label="Company" hidden></select>
+        <span class="me"></span>
+        <button class="btn" id="refresh">Refresh</button>
+        <button class="btn signout">Sign out</button>
+      </div>
+    </div>
+    <h1 id="headline">Loading your PCs…</h1>
+    <p class="lede" id="updated"></p>
+  </div></div>
+
+  <div class="wrap">
+    <style>
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-top:-18px}
+    .kpi{border-top:5px solid var(--c)}.kpi span{color:var(--muted);font-size:14px}
+    .kpi b{display:block;font-size:40px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+    </style>
+    <div class="kpis">
+      <div class="card kpi" style="--c:var(--bad)"><span>Red: act now</span><b id="k-red">–</b></div>
+      <div class="card kpi" style="--c:var(--warn)"><span>Amber: watch</span><b id="k-amber">–</b></div>
+      <div class="card kpi" style="--c:var(--off)"><span>Offline over 30 min</span><b id="k-offline">–</b></div>
+      <div class="card kpi" style="--c:var(--ok)"><span>Green: healthy</span><b id="k-green">–</b></div>
+    </div>
+
+    <style>
+    .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
+    .pc{border-left:6px solid var(--c,var(--off));display:grid;gap:10px;align-content:start}
+    .pc[data-state=green]{--c:var(--ok)}.pc[data-state=amber]{--c:var(--warn)}.pc[data-state=red]{--c:var(--bad)}
+    .pc-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+    .pc-name{font-weight:800;font-size:19px;overflow-wrap:anywhere}
+    .pill{background:var(--c,var(--off));color:#fff;border-radius:99px;padding:1px 10px;font-size:13px;font-weight:500;text-transform:capitalize}
+    .sub{margin:0;color:var(--muted);font-size:14px}
+    .meter{display:grid;grid-template-columns:8em minmax(0,1fr) 5.5em;gap:8px;align-items:center;font-size:14px}
+    .meter i{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.meter em{display:block;height:100%;background:var(--teal)}
+    .meter em.hi{background:var(--warn)}.meter em.crit{background:var(--bad)}.meter b{font-weight:400;text-align:right;font-variant-numeric:tabular-nums}
+    .alerts{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px}
+    .alerts li{padding-left:16px;position:relative}.alerts li::before{content:"";position:absolute;left:0;top:.5em;width:9px;height:9px;border-radius:50%;background:var(--warn)}
+    .alerts li.red::before{background:var(--bad)}.alerts li.none::before{background:var(--ok)}
+    details summary{cursor:pointer;color:var(--teal);font-size:14px;min-height:28px}
+    dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;font-size:14px;margin:8px 0 0}
+    dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
+    </style>
+    <section>
+      <h2>PCs</h2>
+      <p class="note">Worst first. A PC turns grey when it hasn't checked in for 30 minutes.</p>
+      <div class="cards" id="cards"></div>
+    </section>
+
+    <style>
+    .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:12px}
+    .chart{position:relative;min-height:210px}.chart svg{display:block;width:100%;height:auto;overflow:visible}
+    .chart text{fill:var(--muted);font-size:12px}
+    .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin-top:6px}
+    .legend span::before{content:"";display:inline-block;width:12px;height:3px;margin-right:6px;vertical-align:middle;background:var(--k)}
+    </style>
+    <section>
+      <h2>Last 24 hours</h2>
+      <p class="note">Hourly averages. Sustained memory above 90% usually means a restart or more RAM is needed.</p>
+      <div class="two">
+        <div class="card"><h3 style="margin:0 0 6px;font-size:16px">Memory in use</h3><div class="chart" id="ch-mem"></div></div>
+        <div class="card"><h3 style="margin:0 0 6px;font-size:16px">CPU in use</h3><div class="chart" id="ch-cpu"></div></div>
+      </div>
+    </section>
+
+    <style>
+    .bars{display:grid;gap:8px}
+    .bar{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+    .bar>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .bar i{display:block;height:12px;border-radius:3px;background:var(--bad)}.bar i.hang{background:var(--warn)}
+    .scroll{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    th{text-align:left;color:var(--muted);font-weight:500;border-bottom:1px solid var(--line);padding:7px 8px}
+    td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}
+    td.num{text-align:right;font-variant-numeric:tabular-nums}
+    .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--off)}
+    .dot.red{background:var(--bad)}.dot.amber{background:var(--warn)}.dot.cleared{background:var(--ok)}
+    @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0}}
+    </style>
+    <section class="card">
+      <h2>Apps that crashed or froze, last 7 days</h2>
+      <p class="note">Red bars are crashes, amber bars are hangs.</p>
+      <div class="bars" id="stability"></div>
+    </section>
+
+    <section class="card">
+      <h2>Alert history, last 7 days</h2>
+      <p class="note">Problems are listed when they start and when they clear; crashes and blue screens each time they happen.</p>
+      <div class="scroll"><table class="stack"><thead><tr><th>When</th><th>PC</th><th>Change</th><th>Alert</th></tr></thead><tbody id="alerts"></tbody></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Installed software</h2>
+      <p class="note"><b id="n-apps">–</b> different apps, most widely installed first.</p>
+      <input type="search" id="sw-q" placeholder="Filter by app or publisher" aria-label="Filter software" style="width:min(100%,340px);margin-bottom:10px">
+      <div class="scroll"><table class="stack"><thead><tr><th>App</th><th>Publisher</th><th>Versions</th><th style="text-align:right">PCs</th></tr></thead><tbody id="software"></tbody></table></div>
+    </section>
+
+    <p class="note" style="margin:30px 0">Data comes from the DEX agent on each PC, which checks in every 15 minutes. This page refreshes every 5 minutes while open.</p>
+  </div>
+</div>
+
+<template id="tpl-pc">
+  <article class="card pc">
+    <div class="pc-head"><span class="pc-name" data-f="hostname"></span><span class="pill" data-f="state"></span></div>
+    <p class="sub"><span data-f="model"></span> · <span data-f="chassis"></span> · <span data-f="os"></span></p>
+    <p class="sub"><span data-f="client"></span> · Signed in: <span data-f="user_name"></span> · Last check-in <span data-f="seen"></span></p>
+    <div class="meter"><span>CPU in use</span><i><em data-m="cpu_pct"></em></i><b><span data-f="cpu_pct"></span>%</b></div>
+    <div class="meter"><span>Memory in use</span><i><em data-m="mem_pct"></em></i><b><span data-f="mem_pct"></span>%</b></div>
+    <div class="meter"><span>C: drive used</span><i><em data-m="c_used"></em></i><b><span data-f="c_free_pct"></span>% free</b></div>
+    <ul class="alerts"></ul>
+    <details><summary>Hardware and security</summary><dl>
+      <dt>Serial</dt><dd data-f="serial"></dd>
+      <dt>Processor</dt><dd data-f="cpu"></dd>
+      <dt>Memory</dt><dd><span data-f="ram_gb"></span> GB</dd>
+      <dt>Drives</dt><dd data-f="drives"></dd>
+      <dt>C: free</dt><dd><span data-f="c_free_gb"></span> GB</dd>
+      <dt>Uptime</dt><dd><span data-f="uptime_days"></span> days</dd>
+      <dt>Crashes, 7 days</dt><dd data-f="crashes_7d"></dd>
+      <dt>Blue screens, 7 days</dt><dd data-f="bluescreens_7d"></dd>
+      <dt>Wi-Fi signal</dt><dd data-f="wifi_signal"></dd>
+      <dt>Battery health</dt><dd data-f="battery_health"></dd>
+      <dt>TPM</dt><dd data-f="tpm"></dd>
+      <dt>Secure Boot</dt><dd data-f="secure_boot"></dd>
+      <dt>BitLocker C:</dt><dd data-f="bitlocker_c"></dd>
+      <dt>Defender</dt><dd data-f="defender"></dd>
+      <dt>Firewall</dt><dd data-f="firewall"></dd>
+      <dt>Last update installed</dt><dd data-f="last_patch"></dd>
+      <dt>Updates pending</dt><dd data-f="pending_updates"></dd>
+      <dt>Windows activation</dt><dd data-f="activation"></dd>
+      <dt>Entra ID joined</dt><dd data-f="entra_joined"></dd>
+      <dt>IP address</dt><dd data-f="ip"></dd>
+      <dt>Agent version</dt><dd data-f="agent_version"></dd>
+    </dl></details>
+  </article>
+</template>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+{
+  const cfg = window.DEX_CONFIG || {};
+  const sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {auth: {flowType: 'pkce', detectSessionInUrl: true, persistSession: true}});
+  const $ = (id) => document.getElementById(id);
+  const show = (v) => (v === null || v === undefined || v === '' ? '—' : String(v));
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const screens = (name) => { for (const id of ['signin', 'noaccess', 'app']) $(id).hidden = id !== name; };
+  const ago = (m) => m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
+  const fmtTime = (iso) => new Date(iso).toLocaleString(undefined, {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'});
+  // Line colours avoid the red/amber/green used for status.
+  const COLORS = ['#0d7680', '#3f5fbf', '#8a4fbf', '#6b7280', '#0e7490', '#7c3aed', '#1e3a8a', '#9d174d'];
+  let data = {devices: [], alerts: [], trend: [], stability: [], software: []};
+  let timer = null;
+
+  $('google').addEventListener('click', async () => {
+    $('signin-msg').textContent = 'Opening Google…';
+    const {error} = await sb.auth.signInWithOAuth({provider: 'google', options: {redirectTo: location.origin + location.pathname}});
+    if (error) $('signin-msg').textContent = 'Sign-in failed: ' + error.message;
+  });
+  for (const b of document.querySelectorAll('.signout')) b.addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+  $('refresh').addEventListener('click', () => load());
+  $('client').addEventListener('change', () => render());
+  $('sw-q').addEventListener('input', () => renderSoftware());
+
+  async function rpc(name, args) {
+    const {data: d, error} = await sb.rpc(name, args || {});
+    if (error) throw new Error(`${name}: ${error.message}`);
+    return d || [];
+  }
+
+  async function start() {
+    const {data: {session}} = await sb.auth.getSession();
+    if (!session) { screens('signin'); return; }
+    for (const s of document.querySelectorAll('.me')) s.textContent = session.user.email || '';
+    let me;
+    try { me = await rpc('portal_me'); } catch (e) { screens('noaccess'); return; }
+    if (!me.clients || !me.clients.length) { screens('noaccess'); return; }
+    const sel = $('client');
+    sel.replaceChildren(new Option(me.clients.length > 1 ? 'All companies' : me.clients[0], ''), ...(me.clients.length > 1 ? me.clients.map((c) => new Option(c, c)) : []));
+    sel.hidden = me.clients.length < 2;
+    screens('app');
+    await load();
+    clearInterval(timer); timer = setInterval(load, 5 * 60 * 1000);
+  }
+
+  async function load() {
+    $('refresh').disabled = true;
+    try {
+      const [devices, alerts, trend, stability, software] = await Promise.all(
+        [rpc('portal_devices'), rpc('portal_alerts', {p_days: 7}), rpc('portal_trend'), rpc('portal_stability'), rpc('portal_software')]);
+      data = {devices, alerts, trend, stability, software};
+      $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
+      render();
+    } catch (e) {
+      $('updated').textContent = 'Could not load: ' + e.message;
+    } finally { $('refresh').disabled = false; }
+  }
+
+  function render() {
+    const c = $('client').value;
+    const devs = data.devices.filter((d) => !c || d.client === c);
+    const count = (s) => devs.filter((d) => d.state === s).length;
+    for (const s of ['red', 'amber', 'offline', 'green']) $('k-' + s).textContent = String(count(s));
+    const attn = devs.length - count('green');
+    $('headline').textContent = !devs.length ? 'No PCs have checked in yet' : attn ? `${attn} of ${devs.length} PCs need attention` : `All ${devs.length} PCs are healthy`;
+    renderCards(devs);
+    const hosts = new Set(devs.map((d) => d.hostname));
+    drawChart($('ch-mem'), 'mem_pct', 'Memory in use', data.trend.filter((t) => hosts.has(t.hostname)));
+    drawChart($('ch-cpu'), 'cpu_pct', 'CPU in use', data.trend.filter((t) => hosts.has(t.hostname)));
+    renderStability();
+    renderAlerts(data.alerts.filter((a) => !c || a.client === c));
+    renderSoftware();
+  }
+
+  function renderCards(devs) {
+    const box = $('cards'); box.replaceChildren();
+    if (!devs.length) { box.append(el('p', 'empty', 'No PCs yet. Install the agent with the company\'s enrollment key.')); return; }
+    const tpl = $('tpl-pc');
+    for (const d of devs) {
+      const card = tpl.content.firstElementChild.cloneNode(true);
+      card.dataset.state = d.state;
+      const v = Object.assign({}, d, {
+        seen: d.mins_since_seen === null ? '—' : ago(d.mins_since_seen),
+        defender: d.defender_on === true ? 'Real-time protection on' : d.defender_on === false ? 'Real-time protection OFF' : null,
+        firewall: d.firewall_on === true ? 'On for all profiles' : d.firewall_on === false ? 'Off on at least one profile' : null,
+        wifi_signal: d.wifi_signal ? d.wifi_signal + '%' : null,
+        battery_health: d.battery_health ? d.battery_health + '% of design' : null,
+        c_used: d.c_free_pct === null ? null : 100 - Number(d.c_free_pct)
+      });
+      for (const s of card.querySelectorAll('[data-f]')) s.textContent = show(v[s.dataset.f]);
+      for (const m of card.querySelectorAll('[data-m]')) {
+        const p = Number(v[m.dataset.m]); if (!Number.isFinite(p)) continue;
+        const w = Math.max(0, Math.min(100, p)); m.style.width = w + '%'; m.className = w >= 90 ? 'crit' : w >= 80 ? 'hi' : '';
+      }
+      const ul = card.querySelector('.alerts');
+      const list = Array.isArray(d.alerts) ? d.alerts : [];
+      if (!list.length) ul.append(el('li', 'none', 'No active alerts'));
+      for (const a of list) ul.append(el('li', a.severity === 'red' ? 'red' : '', show(a.message)));
+      box.append(card);
+    }
+  }
+
+  function drawChart(box, metric, label, rows) {
+    box.replaceChildren();
+    const pts = rows.filter((r) => r[metric] !== null).map((r) => ({host: r.hostname, t: new Date(r.hour), v: Number(r[metric])}));
+    if (!pts.length) { box.append(el('p', 'empty', 'No check-ins in the last 24 hours.')); return; }
+    const hosts = [...new Set(pts.map((p) => p.host))].sort();
+    const col = (h) => COLORS[hosts.indexOf(h) % COLORS.length];
+    const W = Math.max(260, box.clientWidth || 400), H = 190, m = {t: 8, r: 12, b: 24, l: 38};
+    let t0 = Math.min(...pts.map((p) => +p.t)), t1 = Math.max(...pts.map((p) => +p.t));
+    if (t0 === t1) { t0 -= 3600e3; t1 += 3600e3; }
+    const X = (t) => m.l + ((+t - t0) / (t1 - t0)) * (W - m.l - m.r);
+    const Y = (v) => m.t + (1 - v / 100) * (H - m.t - m.b);
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', `${label} per PC, hourly, last 24 hours`);
+    const add = (tag, attrs, text) => { const n = document.createElementNS(ns, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text !== undefined) n.textContent = text; svg.append(n); return n; };
+    for (const v of [0, 50, 100]) {
+      add('line', {x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: 'var(--line)'});
+      add('text', {x: m.l - 6, y: Y(v) + 4, 'text-anchor': 'end'}, v + '%');
+    }
+    const nT = Math.max(2, Math.floor((W - m.l) / 90));
+    for (let i = 0; i <= nT; i++) {
+      const t = t0 + (i / nT) * (t1 - t0);
+      add('text', {x: X(t), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === nT ? 'end' : 'middle'},
+        new Date(t).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'}));
+    }
+    for (const h of hosts) {
+      const s = pts.filter((p) => p.host === h).sort((a, b) => a.t - b.t);
+      add('polyline', {points: s.map((p) => `${X(p.t)},${Y(p.v)}`).join(' '), fill: 'none', stroke: col(h), 'stroke-width': 2});
+      for (const p of s) { const c = add('circle', {cx: X(p.t), cy: Y(p.v), r: s.length === 1 ? 4 : 3, fill: col(h)}); c.append(Object.assign(document.createElementNS(ns, 'title'), {textContent: `${h} ${fmtTime(p.t)}: ${p.v}%`})); }
+    }
+    box.append(svg);
+    if (hosts.length > 1) {
+      const lg = el('div', 'legend');
+      for (const h of hosts) { const s = el('span', '', h); s.style.setProperty('--k', col(h)); lg.append(s); }
+      box.append(lg);
+    }
+  }
+
+  function renderStability() {
+    const box = $('stability'); box.replaceChildren();
+    if (!data.stability.length) { box.append(el('p', 'empty', 'No app crashes or hangs in the last 7 days.')); return; }
+    const max = Math.max(...data.stability.map((s) => s.events)) || 1;
+    for (const s of data.stability) {
+      const row = el('div', 'bar');
+      const name = el('span', '', `${show(s.app)} (${s.kind === 'Hang' ? 'hang' : 'crash'})`); name.title = name.textContent;
+      const wrap = el('span'); const bar = el('i', s.kind === 'Hang' ? 'hang' : ''); bar.style.width = Math.max(2, (s.events / max) * 100) + '%'; wrap.append(bar);
+      row.append(name, wrap, el('b', '', `${s.events} on ${s.pcs} ${s.pcs === 1 ? 'PC' : 'PCs'}`));
+      box.append(row);
+    }
+  }
+
+  function renderAlerts(list) {
+    const tb = $('alerts'); tb.replaceChildren();
+    if (!list.length) { const tr = el('tr'); const td = el('td', 'empty', 'No alerts in the last 7 days.'); td.colSpan = 4; tr.append(td); tb.append(tr); return; }
+    for (const a of list) {
+      const tr = el('tr');
+      const ch = el('td'); ch.append(el('span', 'dot ' + (a.state === 'cleared' ? 'cleared' : (a.severity || ''))), document.createTextNode(show(a.state)));
+      tr.append(el('td', '', fmtTime(a.occurred_at)), el('td', '', show(a.hostname)), ch, el('td', '', show(a.message)));
+      tb.append(tr);
+    }
+  }
+
+  function renderSoftware() {
+    const tb = $('software'); tb.replaceChildren();
+    const q = $('sw-q').value.trim().toLowerCase();
+    const list = q ? data.software.filter((s) => `${s.name} ${s.publisher || ''}`.toLowerCase().includes(q)) : data.software;
+    $('n-apps').textContent = String(data.software.length);
+    if (!list.length) { const tr = el('tr'); const td = el('td', 'empty', q ? 'No app matches that filter.' : 'No software reported yet.'); td.colSpan = 4; tr.append(td); tb.append(tr); return; }
+    tb.replaceChildren(...list.map((s) => { const tr = el('tr'); tr.append(el('td', '', show(s.name)), el('td', '', show(s.publisher)), el('td', '', show(s.versions)), el('td', 'num', show(s.pcs))); return tr; }));
+  }
+
+  let lastW = innerWidth;
+  addEventListener('resize', () => { if (Math.abs(innerWidth - lastW) > 40 && !$('app').hidden) { lastW = innerWidth; render(); } });
+  // Start once on load; again only when the person actually signs in or out later.
+  let started = false;
+  sb.auth.onAuthStateChange((event) => { if (started && (event === 'SIGNED_IN' || event === 'SIGNED_OUT')) start(); });
+  start().finally(() => { started = true; });
+}
+</script>
+</body>
+</html>
