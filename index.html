@@ -92,6 +92,37 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       <div class="card kpi" style="--c:var(--ok)"><span>Green: healthy</span><b id="k-green">–</b></div>
     </div>
 
+
+    <style>
+    .comp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:12px}
+    .comp-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0}
+    .comp-pct{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--b,var(--muted))}
+    .comp-pct[data-band=good]{--b:var(--ok)}.comp-pct[data-band=fair]{--b:var(--warn)}.comp-pct[data-band=poor]{--b:var(--bad)}
+    .st{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:500;color:#fff;background:var(--off);white-space:nowrap}
+    .st.green{background:var(--ok)}.st.amber{background:var(--warn)}.st.red{background:var(--bad)}
+    .rsn{margin:4px 0 0;padding-left:16px;font-size:12px;color:var(--muted)}
+    .comp table td{overflow-wrap:anywhere}.comp table td:first-child{overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
+    </style>
+    <section id="compliance">
+      <h2>Compliance</h2>
+      <p class="note">Windows update and antivirus status for each PC, from its latest check-in. Tap a colour to list those PCs.</p>
+      <div class="comp">
+        <div class="card" id="comp-patch">
+          <span class="sum-h">Patch compliance</span>
+          <div class="comp-head"><b class="comp-pct" id="patch-pct">–</b><span class="note" id="patch-sub"></span></div>
+          <div class="rag" id="patch-rag"></div>
+          <p class="note">Green: an update installed in the last 30 days, nothing waiting, no restart pending. Amber: updates waiting, a restart needed, or the last update 31–45 days ago. Red: no update for over 45 days.</p>
+          <div class="scroll"><table class="stack"><thead><tr><th>PC</th><th>Status</th><th>Last update</th><th>Waiting</th></tr></thead><tbody id="patch-rows"></tbody></table></div>
+        </div>
+        <div class="card" id="comp-av">
+          <span class="sum-h">Antivirus compliance</span>
+          <div class="comp-head"><b class="comp-pct" id="av-pct">–</b><span class="note" id="av-sub"></span></div>
+          <div class="rag" id="av-rag"></div>
+          <p class="note">Green: real-time protection on, virus definitions 3 days old or newer, tamper protection on, a quick scan in the last 7 days. Amber: any of those slipping, or another antivirus the agent can't verify. Red: no active antivirus.</p>
+          <div class="scroll"><table class="stack"><thead><tr><th>PC</th><th>Status</th><th>Antivirus</th><th>Definitions</th><th>Last scan</th></tr></thead><tbody id="av-rows"></tbody></table></div>
+        </div>
+      </div>
+    </section>
     <style>
     .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
     .pc{border-left:6px solid var(--c,var(--off));display:grid;gap:10px;align-content:start}
@@ -284,7 +315,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
   const fmtTime = (iso) => new Date(iso).toLocaleString(undefined, {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'});
   // Line colours avoid the red/amber/green used for status.
   const COLORS = ['#0d7680', '#3f5fbf', '#8a4fbf', '#6b7280', '#0e7490', '#7c3aed', '#1e3a8a', '#9d174d'];
-  let data = {devices: [], alerts: [], trend: [], stability: [], devsw: [], events: [], scores: {current: [], history: []}};
+  let data = {devices: [], alerts: [], trend: [], stability: [], devsw: [], events: [], scores: {current: [], history: []}, compliance: []};
   let tlDays = 1;
   let timer = null;
 
@@ -328,10 +359,10 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
   async function load() {
     $('refresh').disabled = true;
     try {
-      const [devices, alerts, trend, stability, devsw, events, scores] = await Promise.all(
+      const [devices, alerts, trend, stability, devsw, events, scores, compliance] = await Promise.all(
         [rpc('portal_devices'), rpc('portal_alerts', {p_days: 7}), rpc('portal_trend'), rpc('portal_stability'),
-         rpc('portal_device_software'), rpc('portal_events', {p_days: tlDays}), rpc('portal_scores', {p_days: 30})]);
-      data = {devices, alerts, trend, stability, devsw, events, scores};
+         rpc('portal_device_software'), rpc('portal_events', {p_days: tlDays}), rpc('portal_scores', {p_days: 30}), rpc('portal_compliance')]);
+      data = {devices, alerts, trend, stability, devsw, events, scores, compliance};
       $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
       render();
     } catch (e) {
@@ -363,6 +394,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     renderAlerts(data.alerts.filter((a) => !c || a.client === c));
     renderTimeline();
     renderReview();
+    renderCompliance();
   }
 
   function renderCards(devs) {
@@ -543,6 +575,66 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     }
     tb.replaceChildren(...list.map((x) => { const tr = el('tr'); const why = el('td'); why.append(...tags(x));
       tr.append(el('td', '', show(x.name)), el('td', '', show(x.hostname)), el('td', '', show(x.version)), why); return tr; }));
+  }
+
+  const compState = {patch: {f: 'all', def: 'all'}, av: {f: 'all', def: 'all'}};
+  const COMP_LABEL = {patch: {red: 'Not compliant', amber: 'Due', green: 'Compliant'}, av: {red: 'Not protected', amber: 'Check', green: 'Compliant'}};
+  function compChips(holder, rows, kind, onPick) {
+    const st = compState[kind], key = kind + '_status';
+    holder.replaceChildren(...['red', 'amber', 'green'].map((k) => {
+      const n = rows.filter((r) => r[key] === k).length;
+      const b = el('button', 'chip ' + k); b.type = 'button';
+      b.append(el('b', '', String(n)), document.createTextNode(' ' + COMP_LABEL[kind][k]));
+      b.setAttribute('aria-pressed', String(st.f === k));
+      b.addEventListener('click', () => { st.f = st.f === k ? st.def : k; onPick(); });
+      return b;
+    }));
+  }
+  function statusCell(status, label, reasons) {
+    const td = el('td'); td.append(el('span', 'st ' + status, label));
+    if (reasons && reasons.length) { const ul = el('ul', 'rsn'); for (const r of reasons) ul.append(el('li', '', r)); td.append(ul); }
+    return td;
+  }
+  const daysAgo = (n) => n === null || n === undefined ? 'never' : n === 0 ? 'today' : n === 1 ? '1 day ago' : `${n} days ago`;
+  function renderCompliance() {
+    const c = $('client').value;
+    const hosts = new Set(data.devices.filter((d) => !c || d.client === c).map((d) => d.hostname));
+    const rows = (data.compliance || []).filter((r) => hosts.has(r.hostname));
+    for (const kind of ['patch', 'av']) {
+      const key = kind + '_status';
+      const ok = rows.filter((r) => r[key] === 'green').length;
+      const pct = rows.length ? Math.round((ok / rows.length) * 100) : null;
+      const pe = $(kind + '-pct');
+      pe.textContent = pct === null ? '–' : pct + '%';
+      pe.dataset.band = pct === null ? '' : pct >= 90 ? 'good' : pct >= 70 ? 'fair' : 'poor';
+      $(kind + '-sub').textContent = rows.length ? `${ok} of ${rows.length} PC${rows.length === 1 ? '' : 's'} compliant` : 'No PCs yet';
+      compChips($(kind + '-rag'), rows, kind, () => renderCompliance());
+      const f = compState[kind].f;
+      const list = f === 'all' ? rows : rows.filter((r) => r[key] === f);
+      const tb = $(kind + '-rows');
+      if (!list.length) {
+        const tr = el('tr'); const td = el('td', 'empty', rows.length ? 'No PCs in this group.' : 'No PCs yet.'); td.colSpan = kind === 'patch' ? 4 : 5; tr.append(td); tb.replaceChildren(tr); continue;
+      }
+      tb.replaceChildren(...list.map((r) => {
+        const tr = el('tr');
+        const pc = el('td'); pc.append(el('div', '', show(r.hostname)), el('div', 'why', r.os_version ? 'Windows ' + r.os_version : ''));
+        if (kind === 'patch') {
+          const last = r.patch_date ? `${r.patch_kb || 'Update'} on ${new Date(r.patch_date + 'T00:00:00').toLocaleDateString(undefined, {day: 'numeric', month: 'short'})} (${daysAgo(r.patch_days)})` : 'No history';
+          const waiting = el('td', '', (r.pending ? `${r.pending} update${r.pending === 1 ? '' : 's'}` : 'None') + (r.reboot ? ', restart needed' : ''));
+          const names = Array.isArray(r.pending_list) ? r.pending_list : [];
+          if (names.length) { const ul = el('ul', 'rsn'); for (const n of names) ul.append(el('li', '', n)); waiting.append(ul); }
+          tr.append(pc, statusCell(r.patch_status, COMP_LABEL.patch[r.patch_status], r.patch_reasons), el('td', '', last), waiting);
+        } else {
+          const av = el('td', '', show(r.av_products));
+          av.append(el('div', 'why', [r.realtime === true ? 'Real-time on' : r.realtime === false ? 'Real-time OFF' : null, r.tamper === true ? 'Tamper protection on' : r.tamper === false ? 'Tamper protection off' : null].filter(Boolean).join(' · ')));
+          const defs = el('td', '', r.sig_age === null || r.sig_age === undefined ? '—' : `Updated ${daysAgo(r.sig_age)}`);
+          if (r.sig_version) defs.append(el('div', 'why', 'Version ' + r.sig_version));
+          const scan = el('td', '', 'Quick: ' + daysAgo(r.quick_age)); scan.append(el('div', 'why', 'Full: ' + daysAgo(r.full_age)));
+          tr.append(pc, statusCell(r.av_status, COMP_LABEL.av[r.av_status], r.av_reasons), av, defs, scan);
+        }
+        return tr;
+      }));
+    }
   }
 
   function renderTimeline() {
