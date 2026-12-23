@@ -70,6 +70,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       <div class="who">
         <select id="client" aria-label="Company" hidden></select>
         <span class="me"></span>
+        <button class="btn" id="reportBtn">Monthly report</button>
         <button class="btn" id="refresh">Refresh</button>
         <button class="btn signout">Sign out</button>
       </div>
@@ -78,7 +79,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     <p class="lede" id="updated"></p>
   </div></div>
 
-  <div class="wrap">
+  <div class="wrap" id="dash">
     <style>
     .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-top:-18px}
     .kpi{border-top:5px solid var(--c)}.kpi span{color:var(--muted);font-size:14px}
@@ -91,6 +92,44 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       <div class="card kpi" style="--c:var(--off)"><span>Offline over 30 min</span><b id="k-offline">–</b></div>
       <div class="card kpi" style="--c:var(--ok)"><span>Green: healthy</span><b id="k-green">–</b></div>
     </div>
+
+    <style>
+    .iss{display:flex;flex-direction:column;gap:10px}
+    .issue{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 18px;align-items:center;border-left:6px solid var(--warn)}
+    .issue[data-sev=red]{border-left-color:var(--bad)}
+    .issue h3{margin:0;font-size:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .issue .meta{font-size:13px;color:var(--muted);margin:3px 0 0;overflow-wrap:anywhere}
+    .issue .when{font-size:13px;margin:2px 0 0}
+    .issue .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+    .st.new{background:var(--bad)}.st.prog{background:var(--teal)}.st.watch{background:var(--ok)}
+    @media (max-width:640px){.issue{grid-template-columns:1fr}.issue .acts{justify-content:flex-start}}
+    dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:22px;width:min(480px,calc(100vw - 32px))}
+    dialog::backdrop{background:rgba(0,0,0,.4)}
+    dialog textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);color:var(--ink);font:inherit;resize:vertical}
+    .chips{display:flex;flex-wrap:wrap;gap:6px}
+    .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:6px 12px;min-height:40px;font-size:14px;cursor:pointer}
+    .chip:has(input:checked){border-color:var(--teal);background:var(--teal);color:#fff}
+    .chip input{accent-color:var(--teal);margin:0}
+    </style>
+    <section id="issues">
+      <h2>Open issues</h2>
+      <p class="note">Problems that need someone now. Press I'm on it when you start and Fixed when you're done. Fix history and fix times go in the monthly report.</p>
+      <div class="iss" id="iss-list"></div>
+      <p class="note" id="iss-msg" role="status" style="margin-top:8px"></p>
+    </section>
+    <dialog id="fixdlg" aria-labelledby="fix-h">
+      <form id="fixform">
+        <h2 id="fix-h">Mark as fixed</h2>
+        <p class="note" id="fix-sub"></p>
+        <label for="fix-note" style="font-weight:500;display:block;margin-bottom:6px">What did you do?</label>
+        <textarea id="fix-note" maxlength="500"></textarea>
+        <p class="note" style="margin:4px 0 12px">Goes into the monthly report the client sees.</p>
+        <fieldset style="border:0;padding:0;margin:0 0 14px"><legend style="font-weight:500;margin-bottom:6px;padding:0">Cause (optional)</legend><div class="chips" id="fix-causes"></div></fieldset>
+        <p class="note" id="fix-watch"></p>
+        <p class="note" id="fix-err" role="alert" style="color:var(--bad)"></p>
+        <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn" id="fix-cancel">Cancel</button><button type="submit" class="btn primary" id="fix-save">Save as fixed</button></div>
+      </form>
+    </dialog>
 
 
     <style>
@@ -257,6 +296,52 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
 
     <p class="note" style="margin:30px 0">Data comes from the DEX agent on each PC, which checks in every 15 minutes. This page refreshes every 5 minutes while open.</p>
   </div>
+
+  <div class="wrap" id="report-view" hidden>
+    <style>
+    .rep-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:-18px 0 16px}
+    .rep{max-width:880px;padding:36px 40px}
+    .rep-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:3px solid var(--ink);padding-bottom:10px;font-size:14px}
+    .rep-head span{color:var(--muted)}
+    .rep-h{font-size:30px;margin:24px 0 6px}
+    .rep-lede{font-size:16px;color:var(--muted);margin:0 0 20px}
+    .rep-h3{font-size:17px;font-weight:800;margin:24px 0 8px}
+    .rep-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px}
+    .rep-tile{background:var(--bg);border-radius:8px;padding:12px 14px}
+    .rep-tile span,.rep-tile small{display:block;font-size:12px;color:var(--muted)}
+    .rep-tile b{display:block;font-size:26px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums}
+    .rep-cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+    .rep-c{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+    .rep-c>span{display:block;font-size:12px;color:var(--muted)}
+    .rep-c b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+    .rep-c b small{font-size:13px;font-weight:400;color:var(--muted)}
+    .rep-d{display:block;font-size:12px;font-weight:500;color:var(--muted)}.rep-d.good{color:var(--ok)}.rep-d.bad{color:var(--bad)}
+    .rep-log{width:100%;border-collapse:collapse;font-size:14px}
+    .rep-log th{text-align:left;font-size:12px;font-weight:500;color:var(--muted);border-bottom:1px solid var(--line);padding:8px 8px 8px 0}
+    .rep-log td{vertical-align:top;border-bottom:1px solid var(--line);padding:9px 8px 9px 0;overflow-wrap:anywhere}
+    .rep-log td:first-child{white-space:nowrap}
+    .rep-log .sub{font-size:12px;color:var(--muted)}
+    .rep-bars{display:flex;flex-direction:column;gap:7px;max-width:560px}
+    .rep-bar{display:grid;grid-template-columns:150px minmax(0,1fr) 28px;gap:10px;align-items:center;font-size:14px}
+    .rep-bar .track{height:14px;background:var(--bg);border-radius:3px;overflow:hidden}.rep-bar i{display:block;height:100%;background:var(--teal)}
+    .rep-foot{margin-top:22px;font-size:12px}
+    @media (max-width:640px){.rep{padding:20px}.rep-log thead{display:none}.rep-log tr{display:block;border-bottom:1px solid var(--line);padding:8px 0}.rep-log td{display:block;border:0;padding:2px 0}}
+    @media print{
+      :root{color-scheme:light}
+      body{background:#fff}
+      .band,.rep-tools{display:none!important}
+      #report-view{max-width:none;padding:0}
+      .rep{border:0;padding:0;max-width:none}
+      .rep-log tr{break-inside:avoid}
+    }
+    </style>
+    <div class="rep-tools">
+      <button class="btn" id="rep-back">Back to dashboard</button>
+      <select id="rep-month" aria-label="Report month"></select>
+      <button class="btn primary" id="rep-print">Print or save as PDF</button>
+    </div>
+    <article class="card rep" id="rep"></article>
+  </div>
 </div>
 
 <template id="tpl-pc">
@@ -315,7 +400,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
   const fmtTime = (iso) => new Date(iso).toLocaleString(undefined, {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'});
   // Line colours avoid the red/amber/green used for status.
   const COLORS = ['#0d7680', '#3f5fbf', '#8a4fbf', '#6b7280', '#0e7490', '#7c3aed', '#1e3a8a', '#9d174d'];
-  let data = {devices: [], alerts: [], trend: [], stability: [], devsw: [], events: [], scores: {current: [], history: []}, compliance: []};
+  let data = {devices: [], alerts: [], trend: [], stability: [], devsw: [], events: [], scores: {current: [], history: []}, compliance: [], issues: []};
   let tlDays = 1;
   let timer = null;
 
@@ -359,10 +444,11 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
   async function load() {
     $('refresh').disabled = true;
     try {
-      const [devices, alerts, trend, stability, devsw, events, scores, compliance] = await Promise.all(
+      const [devices, alerts, trend, stability, devsw, events, scores, compliance, issues] = await Promise.all(
         [rpc('portal_devices'), rpc('portal_alerts', {p_days: 7}), rpc('portal_trend'), rpc('portal_stability'),
-         rpc('portal_device_software'), rpc('portal_events', {p_days: tlDays}), rpc('portal_scores', {p_days: 30}), rpc('portal_compliance')]);
-      data = {devices, alerts, trend, stability, devsw, events, scores, compliance};
+         rpc('portal_device_software'), rpc('portal_events', {p_days: tlDays}), rpc('portal_scores', {p_days: 30}), rpc('portal_compliance'),
+         rpc('portal_issues')]);
+      data = {devices, alerts, trend, stability, devsw, events, scores, compliance, issues};
       $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
       render();
     } catch (e) {
@@ -385,7 +471,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     }
     drawChart($('ch-score'), 'score', 'DEX score', hist, {dates: true, unit: '', empty: 'The first daily score is saved within the hour.'});
     const attn = devs.length - count('green');
-    $('headline').textContent = !devs.length ? 'No PCs have checked in yet' : attn ? `${attn} of ${devs.length} PCs need attention` : `All ${devs.length} PCs are healthy`;
+    $('headline').textContent = !$('report-view').hidden ? 'Monthly report' : !devs.length ? 'No PCs have checked in yet' : attn ? `${attn} of ${devs.length} PCs need attention` : `All ${devs.length} PCs are healthy`;
     renderCards(devs);
     const hosts = new Set(devs.map((d) => d.hostname));
     drawChart($('ch-mem'), 'mem_pct', 'Memory in use', data.trend.filter((t) => hosts.has(t.hostname)));
@@ -395,6 +481,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     renderTimeline();
     renderReview();
     renderCompliance();
+    renderIssues();
   }
 
   function renderCards(devs) {
@@ -680,6 +767,187 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     }
     axis.append(asvg); box.append(axis);
     if (!total) $('tl-detail').textContent = tlDays <= 1 ? 'No crashes or freezes today.' : 'No crashes or freezes in the last 7 days.';
+  }
+
+  // ---- Open issues ----
+  const CAUSES = ['App or add-in', 'Driver', 'Windows update', 'Hardware', 'Settings', 'User action', 'Other'];
+  const dur = (m) => {
+    if (m === null || m === undefined || isNaN(m)) return '—';
+    m = Math.max(0, Math.round(Number(m)));
+    if (m < 60) return m + ' min';
+    if (m < 1440) return Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
+    const d = Math.floor(m / 1440), h = Math.round((m % 1440) / 60);
+    return d + ' d' + (h ? ' ' + h + ' h' : '');
+  };
+  const minsBetween = (a, b) => (a && b ? (new Date(b) - new Date(a)) / 60000 : null);
+  const who = (e) => (e ? String(e).split('@')[0] : '');
+  let fixing = null;
+
+  $('fix-causes').append(...CAUSES.map((c) => {
+    const l = el('label', 'chip'); const r = document.createElement('input');
+    r.type = 'radio'; r.name = 'cause'; r.value = c; l.append(r, document.createTextNode(c)); return l;
+  }));
+
+  function renderIssues() {
+    const c = $('client').value;
+    const list = (data.issues || []).filter((i) => !c || i.client === c);
+    const box = $('iss-list'); box.replaceChildren();
+    if (!list.length) { box.append(el('p', 'empty', 'No open issues. Everything the agents check is fine right now.')); return; }
+    const now = Date.now();
+    for (const i of list) {
+      const card = el('article', 'card issue'); card.dataset.sev = i.severity || 'amber';
+      const main = el('div'); const h = el('h3');
+      const st = i.status === 'open' ? ['new', i.reopened ? 'Came back' : 'New'] : i.status === 'in_progress' ? ['prog', 'Being fixed'] : ['watch', 'Fixed, watching'];
+      h.append(el('span', 'st ' + st[0], st[1]), el('span', '', i.title));
+      const bits = [i.hostname];
+      if (i.kind === 'event' && i.occurrences > 1) bits.push(i.occurrences + ' times');
+      if (i.kind !== 'event' && i.detail && i.detail !== i.title) bits.push(i.detail);
+      main.append(h, el('p', 'meta', bits.join(' · ')));
+      let when = 'First seen ' + fmtTime(i.detected_at);
+      if (i.status === 'open') when += ' · waiting ' + dur((now - new Date(i.detected_at)) / 60000);
+      else if (i.status === 'in_progress') when += ' · ' + who(i.ack_by) + ' on it since ' + fmtTime(i.ack_at);
+      else {
+        const until = Math.max(+new Date(i.fixed_at), +new Date(i.last_seen_at)) + 3 * 86400e3;
+        when += ' · fixed ' + fmtTime(i.fixed_at) + (i.kind === 'event' ? ' · closes ' + fmtTime(until) + " if it doesn't happen again" : ' · closes when the agent sees it cleared');
+      }
+      main.append(el('p', 'when', when));
+      const acts = el('div', 'acts');
+      if (i.status === 'open') { const b = el('button', 'btn primary', "I'm on it"); b.addEventListener('click', () => ackIssue(i, b)); acts.append(b); }
+      if (i.status !== 'watching') { const b = el('button', 'btn', 'Fixed'); b.addEventListener('click', () => openFix(i)); acts.append(b); }
+      card.append(main, acts); box.append(card);
+    }
+  }
+
+  async function ackIssue(i, b) {
+    b.disabled = true; $('iss-msg').textContent = '';
+    try { data.issues = await rpc('portal_issue_ack', {p_id: i.id}); renderIssues(); $('iss-msg').textContent = 'Saved: you are on ' + i.title + '.'; }
+    catch (e) { $('iss-msg').textContent = 'Could not save: ' + e.message; b.disabled = false; }
+  }
+
+  function openFix(i) {
+    fixing = i;
+    $('fix-sub').textContent = i.title + ' · ' + i.hostname;
+    $('fix-note').value = ''; $('fix-err').textContent = '';
+    for (const r of document.querySelectorAll('input[name=cause]')) r.checked = false;
+    $('fix-watch').textContent = i.kind === 'event'
+      ? 'The agent keeps watching for 3 days. If it happens again, the issue reopens here.'
+      : 'The agent closes this once its next check sees the problem gone.';
+    $('fixdlg').showModal(); $('fix-note').focus();
+  }
+  $('fix-cancel').addEventListener('click', () => $('fixdlg').close());
+  $('fixform').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const note = $('fix-note').value.trim();
+    if (!note) { $('fix-err').textContent = 'Say briefly what you did.'; $('fix-note').focus(); return; }
+    const pick = document.querySelector('input[name=cause]:checked');
+    $('fix-save').disabled = true;
+    try {
+      data.issues = await rpc('portal_issue_fix', {p_id: fixing.id, p_note: note, p_cause: pick ? pick.value : null});
+      $('fixdlg').close(); renderIssues(); $('iss-msg').textContent = 'Saved as fixed: ' + fixing.title + '.';
+    } catch (e) { $('fix-err').textContent = 'Could not save: ' + e.message; }
+    finally { $('fix-save').disabled = false; }
+  });
+
+  // ---- Monthly report ----
+  (function () {
+    const s = $('rep-month'); const d = new Date();
+    for (let k = 0; k < 6; k++) {
+      const m = new Date(d.getFullYear(), d.getMonth() - k, 1);
+      const v = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}-01`;
+      s.append(new Option(m.toLocaleDateString(undefined, {month: 'long', year: 'numeric'}) + (k === 0 ? ' (so far)' : ''), v));
+    }
+  })();
+  function showReport(on) {
+    $('dash').hidden = on; $('report-view').hidden = !on;
+    if (on) $('headline').textContent = 'Monthly report';
+    if (on) loadReport(); else render();
+    scrollTo(0, 0);
+  }
+  $('reportBtn').addEventListener('click', () => showReport(true));
+  $('rep-back').addEventListener('click', () => showReport(false));
+  $('rep-print').addEventListener('click', () => print());
+  $('rep-month').addEventListener('change', loadReport);
+
+  async function loadReport() {
+    const box = $('rep'); box.replaceChildren(el('p', 'note', 'Loading…'));
+    try { renderReport(await rpc('portal_report', {p_month: $('rep-month').value})); }
+    catch (e) { box.replaceChildren(el('p', 'note', 'Could not load: ' + e.message)); }
+  }
+
+  function renderReport(r) {
+    const box = $('rep'); box.replaceChildren();
+    const t = r.this || {}, l = r.last || {};
+    const monthName = new Date(r.month + 'T00:00:00').toLocaleDateString(undefined, {month: 'long', year: 'numeric'});
+    const head = el('div', 'rep-head');
+    head.append(el('b', '', 'PC health report · ' + (r.clients || []).join(', ')), el('span', '', monthName + ' · ' + r.pcs + (r.pcs === 1 ? ' PC' : ' PCs')));
+    box.append(head, el('h2', 'rep-h', 'Problems found and fixed'));
+    const n = (r.fixes || []).length;
+    const open = r.still_open ? ` ${r.still_open} still open.` : '';
+    box.append(el('p', 'rep-lede', n
+      ? `${n} problem${n > 1 ? 's were' : ' was'} caught and fixed this month${r.reopened ? `; ${r.reopened} came back and ${r.reopened > 1 ? 'were' : 'was'} fixed again` : ''}.${open}`
+      : `No problems needed fixing this month.${open}`));
+
+    const tiles = el('div', 'rep-tiles');
+    const tile = (lab, val, sub) => { const d = el('div', 'rep-tile'); d.append(el('span', '', lab), el('b', '', val)); if (sub) d.append(el('small', '', sub)); return d; };
+    tiles.append(tile('Average time to pick up', dur(t.pick_min), 'detected to someone on it'),
+      tile('Average time to fix', dur(t.fix_min), 'detected to fixed'),
+      tile('Problems fixed', String(t.fixed ?? 0)),
+      tile('Came back after fixing', String(r.reopened ?? 0), 'reopened automatically'));
+    box.append(tiles, el('h3', 'rep-h3', 'This month against last month'));
+
+    const cmp = el('div', 'rep-cmp');
+    const has = (x) => x !== null && x !== undefined;
+    const row = (lab, a, b, fmt, lowerBetter) => {
+      const d = el('div', 'rep-c'); d.append(el('span', '', lab));
+      const v = el('b', '', has(a) ? fmt(a) : '—'); if (has(b)) v.append(el('small', '', ' was ' + fmt(b))); d.append(v);
+      let txt = 'No data for last month', cls = '';
+      if (has(a) && has(b)) {
+        const diff = Number(a) - Number(b);
+        if (Math.abs(diff) < 0.5) txt = 'No change';
+        else { const better = lowerBetter ? diff < 0 : diff > 0; cls = better ? 'good' : 'bad'; txt = (diff < 0 ? '▼ ' : '▲ ') + fmt(Math.abs(diff)) + (better ? ' better' : ' worse'); }
+      }
+      d.append(el('small', 'rep-d ' + cls, txt)); return d;
+    };
+    const num = (x) => String(Math.round(x));
+    cmp.append(row('App crashes', t.crashes, l.crashes, num, true),
+      row('Blue screens', t.bsods, l.bsods, num, true),
+      row('Average boot time', t.boot_s, l.boot_s, (x) => Math.round(x) + ' s', true),
+      row('Average DEX score', t.score, l.score, num, false),
+      row('Average time to fix', t.fix_min, l.fix_min, dur, true));
+    box.append(cmp, el('h3', 'rep-h3', 'Fix log'));
+
+    if (!n) box.append(el('p', 'note', 'Nothing to list this month.'));
+    else {
+      const tb = el('table', 'rep-log');
+      const thead = el('thead'); const hr = el('tr');
+      for (const hd of ['PC', 'Problem and fix', 'Detected → picked up → fixed', 'Confirmed by']) hr.append(el('th', '', hd));
+      thead.append(hr); const body = el('tbody');
+      const conf = {agent: 'Agent saw it cleared', quiet: 'No repeat for 3 days', support: 'Support'};
+      for (const f of r.fixes) {
+        const tr = el('tr'); const td = (...kids) => { const c = el('td'); c.append(...kids); return c; };
+        const prob = el('div', '', f.title + (f.occurrences > 1 && /crashing|responding/.test(f.title) ? ` (${f.occurrences} times)` : ''));
+        const fx = el('div', 'sub', f.fix_note
+          ? `“${f.fix_note}”${f.fixed_by ? ' · ' + who(f.fixed_by) : ''}${f.cause ? ' · cause: ' + f.cause.toLowerCase() : ''}`
+          : (f.closed_by === 'agent' ? 'Cleared without a recorded fix' : 'Stopped without a recorded fix'));
+        const times = el('div', '', [f.detected_at, f.ack_at, f.fixed_at].map((x) => (x ? fmtTime(x) : '—')).join(' → '));
+        const tsub = el('div', 'sub', 'Fixed in ' + dur(minsBetween(f.detected_at, f.fixed_at)) + (f.reopened ? ` · came back ${f.reopened}×` : ''));
+        tr.append(td(el('b', '', f.hostname)), td(prob, fx), td(times, tsub), td(document.createTextNode(conf[f.closed_by] || '—')));
+        body.append(tr);
+      }
+      tb.append(thead, body); box.append(tb);
+    }
+
+    if ((r.causes || []).length) {
+      box.append(el('h3', 'rep-h3', 'What caused them'));
+      const mx = Math.max(...r.causes.map((c) => c.n)); const bars = el('div', 'rep-bars');
+      for (const c of r.causes) {
+        const b = el('div', 'rep-bar'); const fill = el('i'); fill.style.width = (c.n / mx * 100) + '%';
+        const track = el('span', 'track'); track.append(fill);
+        b.append(el('span', '', c.cause), track, el('b', '', String(c.n))); bars.append(b);
+      }
+      box.append(bars);
+    }
+    box.append(el('p', 'note rep-foot', "Times run from when the agent first saw a problem. Crashes count as fixed only after 3 days without a repeat. Crash and boot figures come from the agents' check-ins; the DEX score is the daily average across PCs."));
   }
 
   let lastW = innerWidth;
