@@ -235,10 +235,12 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;font-size:14px;margin:8px 0 0}
     dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
     </style>
-    <section>
-      <h2>Endpoints</h2>
-      <p class="note">Worst first. An endpoint turns grey when it hasn't checked in for 30 minutes. Tap Show details for its score, usage, hardware and software.</p>
-      <div class="cards" id="cards"></div>
+    <section class="card" id="endpoints">
+      <details id="ep-details" class="compg">
+        <summary><span class="sum-h">Endpoints</span><span class="note" id="ep-count"></span><span class="cg-mark" id="ep-mark"></span></summary>
+        <p class="note" style="margin-top:10px">Worst first. An endpoint turns grey when it hasn't checked in for 30 minutes. Tap Show details for its score, usage, hardware and software.</p>
+        <div class="cards" id="cards"></div>
+      </details>
     </section>
 
 
@@ -541,6 +543,11 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     const attn = devs.length - count('green');
     $('headline').textContent = !$('report-view').hidden ? 'Monthly report' : !devs.length ? 'No PCs have checked in yet' : attn ? `${attn} of ${devs.length} PCs need attention` : `All ${devs.length} PCs are healthy`;
     renderCards(devs);
+    $('ep-count').textContent = `${devs.length} endpoint${devs.length === 1 ? '' : 's'}`;
+    const epm = $('ep-mark'); epm.replaceChildren();
+    for (const [k, cls, lbl] of [['red', 'red', 'critical'], ['amber', 'amber', 'important'], ['offline', '', 'offline'], ['green', 'green', 'healthy']]) {
+      const n = devs.filter((d) => d.state === k).length; if (n) epm.append(el('span', 'st ' + cls, `${n} ${lbl}`));
+    }
     const hosts = new Set(devs.map((d) => d.hostname));
     drawChart($('ch-mem'), 'mem_pct', 'Memory in use', data.trend.filter((t) => hosts.has(t.hostname)));
     drawChart($('ch-cpu'), 'cpu_pct', 'CPU in use', data.trend.filter((t) => hosts.has(t.hostname)));
@@ -561,6 +568,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
   function goPc(host) {
     const card = document.getElementById('pc-' + host); if (!card) return;
     const more = card.querySelector('.pc-more'); if (more) more.open = true;
+    $('ep-details').open = true;
     card.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
     card.setAttribute('tabindex', '-1'); card.focus({preventScroll: true});
   }
@@ -568,7 +576,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
   for (const b of document.querySelectorAll('.kbtn')) b.addEventListener('click', () => {
     const st = b.dataset.state;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-    if (st === 'offline') { const c = $('cards'); c.scrollIntoView({behavior: reduce, block: 'start'}); return; }
+    if (st === 'offline') { $('ep-details').open = true; $('endpoints').scrollIntoView({behavior: reduce, block: 'start'}); return; }
     const hosts = new Set(lastDevs.filter((d) => d.state === st).map((d) => d.hostname));
     const rows = (data.compliance || []).filter((r) => hosts.has(r.hostname));
     let any = false;
