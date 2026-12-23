@@ -87,7 +87,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     </style>
     <div class="kpis">
       <div class="card kpi" style="--c:var(--teal)" id="kpi-score"><span>DEX score, average of PCs</span><b id="k-score">–</b></div>
-      <button type="button" class="card kpi kbtn" data-state="red" aria-expanded="false" style="--c:var(--bad)"><span>Red: act now</span><b id="k-red">–</b></button>
+      <button type="button" class="card kpi kbtn" data-state="red" aria-expanded="false" style="--c:var(--bad)"><span>Critical: act now</span><b id="k-red">–</b></button>
       <button type="button" class="card kpi kbtn" data-state="amber" aria-expanded="false" style="--c:var(--warn)"><span>Amber: watch</span><b id="k-amber">–</b></button>
       <button type="button" class="card kpi kbtn" data-state="offline" aria-expanded="false" style="--c:var(--off)"><span>Offline over 30 min</span><b id="k-offline">–</b></button>
       <button type="button" class="card kpi kbtn" data-state="green" aria-expanded="false" style="--c:var(--ok)"><span>Green: healthy</span><b id="k-green">–</b></button>
@@ -193,13 +193,13 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
         <details class="card compg" id="comp-patch">
           <summary><span class="sum-h">Patch compliance</span><b class="comp-pct" id="patch-pct">–</b><span class="note" id="patch-sub"></span><span class="cg-mark" id="patch-mark"></span></summary>
           <div class="rag" id="patch-rag" style="margin-top:12px"></div>
-          <p class="note">Compliant: an update installed in the last 30 days, nothing waiting, no restart pending. Amber: out of compliance for less than <span class="red-after" data-k="patch">7</span> days. Red: out of compliance for <span class="red-after" data-k="patch">7</span> days or more.</p>
+          <p class="note">Compliant: an update installed in the last 30 days, nothing waiting, no restart pending. Amber: out of compliance for less than <span class="red-after" data-k="patch">7</span> days. Critical (red): out of compliance for <span class="red-after" data-k="patch">7</span> days or more.</p>
           <div class="scroll"><table class="stack"><thead><tr><th>PC</th><th>Status</th><th>Last update</th><th>Waiting</th></tr></thead><tbody id="patch-rows"></tbody></table></div>
         </details>
         <details class="card compg" id="comp-av">
           <summary><span class="sum-h">Antivirus compliance</span><b class="comp-pct" id="av-pct">–</b><span class="note" id="av-sub"></span><span class="cg-mark" id="av-mark"></span></summary>
           <div class="rag" id="av-rag" style="margin-top:12px"></div>
-          <p class="note">Compliant: real-time protection on, virus definitions 3 days old or newer, tamper protection on, a quick scan in the last 7 days. Amber: out of compliance for less than <span class="red-after" data-k="av">2</span> days. Red: out of compliance for <span class="red-after" data-k="av">2</span> days or more.</p>
+          <p class="note">Compliant: real-time protection on, virus definitions 3 days old or newer, tamper protection on, a quick scan in the last 7 days. Amber: out of compliance for less than <span class="red-after" data-k="av">2</span> days. Critical (red): out of compliance for <span class="red-after" data-k="av">2</span> days or more.</p>
           <div class="scroll"><table class="stack"><thead><tr><th>PC</th><th>Status</th><th>Antivirus</th><th>Definitions</th><th>Last scan</th></tr></thead><tbody id="av-rows"></tbody></table></div>
         </details>
       </div>
@@ -558,7 +558,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     if (!state) { box.hidden = true; box.replaceChildren(); return; }
     const compBy = new Map((data.compliance || []).map((r) => [r.hostname, r]));
     const list = lastDevs.filter((d) => d.state === state);
-    const title = {red: 'Red: act now', amber: 'Amber: watch', offline: 'Offline over 30 minutes', green: 'Green: healthy'}[state];
+    const title = {red: 'Critical: act now', amber: 'Amber: watch', offline: 'Offline over 30 minutes', green: 'Green: healthy'}[state];
     box.replaceChildren(el('h3', '', `${title} · ${list.length} PC${list.length === 1 ? '' : 's'}`));
     if (!list.length) { box.append(el('p', 'empty', 'None right now.')); box.hidden = false; return; }
     const viewBtn = (host) => { const b = el('button', 'btn', 'View PC'); b.type = 'button'; b.addEventListener('click', () => goPc(host)); return b; };
@@ -573,7 +573,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       box.hidden = false; return;
     }
 
-    box.append(el('p', 'note', 'Grouped by what is wrong, most severe first: overdue before not compliant, then the longest out of compliance.'));
+    box.append(el('p', 'note', 'Grouped by what is wrong, most severe first: critical before not compliant, then the longest out of compliance.'));
     const name = {patch: 'Patch compliance', av: 'Antivirus compliance'};
     for (const kind of ['patch', 'av']) {
       const key = kind + '_status';
@@ -799,7 +799,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
   }
 
   const compState = {patch: {f: 'attn', def: 'attn'}, av: {f: 'attn', def: 'attn'}};
-  const COMP_LABEL = {patch: {red: 'Overdue', amber: 'Not compliant', green: 'Compliant'}, av: {red: 'Overdue', amber: 'Not compliant', green: 'Compliant'}};
+  const COMP_LABEL = {patch: {red: 'Critical', amber: 'Not compliant', green: 'Compliant'}, av: {red: 'Critical', amber: 'Not compliant', green: 'Compliant'}};
   function compChips(holder, rows, kind, onPick) {
     const st = compState[kind], key = kind + '_status';
     holder.replaceChildren(...['red', 'amber', 'green'].map((k) => {
@@ -834,7 +834,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       compChips($(kind + '-rag'), rows, kind, () => renderCompliance());
       const mark = $(kind + '-mark'); mark.replaceChildren();
       const nr = rows.filter((r) => r[key] === 'red').length, na = rows.filter((r) => r[key] === 'amber').length;
-      if (nr) mark.append(el('span', 'st red', `${nr} overdue`));
+      if (nr) mark.append(el('span', 'st red', `${nr} critical`));
       if (na) mark.append(el('span', 'st amber', `${na} not compliant`));
       if (rows.length && !nr && !na) mark.append(el('span', 'st green', 'All compliant'));
       const f = compState[kind].f;
