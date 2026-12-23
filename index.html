@@ -113,7 +113,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     </style>
     <section id="issues">
       <h2>Open issues</h2>
-      <p class="note">Problems that need someone now. Press I'm on it when you start and Fixed when you're done. Fix history and fix times go in the monthly report.</p>
+      <p class="note">Problems that need someone now. Press I'm on it when you start. Once the problem is fixed on the PC, the agent's next check closes it by itself; crashes close after 3 days with no repeat. Fix history and times go in the monthly report.</p>
       <div class="iss" id="iss-list"></div>
       <p class="note" id="iss-msg" role="status" style="margin-top:8px"></p>
     </section>
@@ -806,6 +806,9 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       let when = 'First seen ' + fmtTime(i.detected_at);
       if (i.status === 'open') when += ' · waiting ' + dur((now - new Date(i.detected_at)) / 60000);
       else if (i.status === 'in_progress') when += ' · ' + who(i.ack_by) + ' on it since ' + fmtTime(i.ack_at);
+      if (i.status !== 'watching') when += i.kind === 'event'
+        ? ' · closes ' + fmtTime(+new Date(i.last_seen_at) + 3 * 86400e3) + ' if it doesn\'t happen again'
+        : ' · closes when the agent sees it fixed';
       else {
         const until = Math.max(+new Date(i.fixed_at), +new Date(i.last_seen_at)) + 3 * 86400e3;
         when += ' · fixed ' + fmtTime(i.fixed_at) + (i.kind === 'event' ? ' · closes ' + fmtTime(until) + " if it doesn't happen again" : ' · closes when the agent sees it cleared');
@@ -813,7 +816,6 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       main.append(el('p', 'when', when));
       const acts = el('div', 'acts');
       if (i.status === 'open') { const b = el('button', 'btn primary', "I'm on it"); b.addEventListener('click', () => ackIssue(i, b)); acts.append(b); }
-      if (i.status !== 'watching') { const b = el('button', 'btn', 'Fixed'); b.addEventListener('click', () => openFix(i)); acts.append(b); }
       card.append(main, acts); box.append(card);
     }
   }
@@ -928,7 +930,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
         const prob = el('div', '', f.title + (f.occurrences > 1 && /crashing|responding/.test(f.title) ? ` (${f.occurrences} times)` : ''));
         const fx = el('div', 'sub', f.fix_note
           ? `“${f.fix_note}”${f.fixed_by ? ' · ' + who(f.fixed_by) : ''}${f.cause ? ' · cause: ' + f.cause.toLowerCase() : ''}`
-          : (f.closed_by === 'agent' ? 'Cleared without a recorded fix' : 'Stopped without a recorded fix'));
+          : (f.ack_by ? 'Handled by ' + who(f.ack_by) : ''));
         const times = el('div', '', [f.detected_at, f.ack_at, f.fixed_at].map((x) => (x ? fmtTime(x) : '—')).join(' → '));
         const tsub = el('div', 'sub', 'Fixed in ' + dur(minsBetween(f.detected_at, f.fixed_at)) + (f.reopened ? ` · came back ${f.reopened}×` : ''));
         tr.append(td(el('b', '', f.hostname)), td(prob, fx), td(times, tsub), td(document.createTextNode(conf[f.closed_by] || '—')));
