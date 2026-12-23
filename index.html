@@ -87,11 +87,28 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     </style>
     <div class="kpis">
       <div class="card kpi" style="--c:var(--teal)" id="kpi-score"><span>DEX score, average of PCs</span><b id="k-score">–</b></div>
-      <div class="card kpi" style="--c:var(--bad)"><span>Red: act now</span><b id="k-red">–</b></div>
-      <div class="card kpi" style="--c:var(--warn)"><span>Amber: watch</span><b id="k-amber">–</b></div>
-      <div class="card kpi" style="--c:var(--off)"><span>Offline over 30 min</span><b id="k-offline">–</b></div>
-      <div class="card kpi" style="--c:var(--ok)"><span>Green: healthy</span><b id="k-green">–</b></div>
+      <button type="button" class="card kpi kbtn" data-state="red" aria-expanded="false" style="--c:var(--bad)"><span>Red: act now</span><b id="k-red">–</b></button>
+      <button type="button" class="card kpi kbtn" data-state="amber" aria-expanded="false" style="--c:var(--warn)"><span>Amber: watch</span><b id="k-amber">–</b></button>
+      <button type="button" class="card kpi kbtn" data-state="offline" aria-expanded="false" style="--c:var(--off)"><span>Offline over 30 min</span><b id="k-offline">–</b></button>
+      <button type="button" class="card kpi kbtn" data-state="green" aria-expanded="false" style="--c:var(--ok)"><span>Green: healthy</span><b id="k-green">–</b></button>
     </div>
+    <style>
+    .kbtn{font:inherit;color:inherit;text-align:left;cursor:pointer}
+    .kbtn:hover{border-color:var(--c)}.kbtn[aria-expanded=true]{outline:2px solid var(--c);outline-offset:-1px}
+    .kbtn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+    .kbtn b::after{content:"›";font-size:22px;font-weight:400;color:var(--muted);margin-left:8px;vertical-align:middle}
+    #kpi-drill{margin-top:12px}
+    #kpi-drill h3{margin:0 0 4px;font-size:17px}
+    .dr-row{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr) auto;gap:8px 16px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+    .dr-row:first-of-type{border-top:0}
+    .dr-why{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+    .dr-why button,.dr-why span.r{display:inline-flex;align-items:center;gap:8px;font-size:14px;text-align:left}
+    .dr-why button{border:0;background:none;padding:2px 0;color:var(--ink);cursor:pointer;min-height:32px}
+    .dr-why button:hover .lk{text-decoration:underline}
+    .dr-why .lk{color:var(--teal)}
+    @media (max-width:640px){.dr-row{grid-template-columns:1fr}}
+    </style>
+    <div class="card" id="kpi-drill" hidden aria-live="polite"></div>
     <style>
     .calerts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
     .calerts>span{font-size:14px;color:var(--muted);margin-right:2px}
@@ -481,9 +498,19 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     } finally { $('refresh').disabled = false; }
   }
 
+  let drillState = null, lastDevs = [];
+  const RANK = {green: 0, amber: 1, red: 2};
   function render() {
     const c = $('client').value;
-    const devs = data.devices.filter((d) => !c || d.client === c);
+    const compBy = new Map((data.compliance || []).map((r) => [r.hostname, r]));
+    // A PC's colour is the worst of its agent status and its patch / antivirus compliance.
+    const devs = data.devices.filter((d) => !c || d.client === c).map((d) => {
+      if (d.state === 'offline') return d;
+      const r = compBy.get(d.hostname); let st = d.state;
+      if (r) for (const k of ['patch_status', 'av_status']) if ((RANK[r[k]] ?? -1) > (RANK[st] ?? -1)) st = r[k];
+      return st === d.state ? d : Object.assign({}, d, {state: st});
+    });
+    lastDevs = devs;
     const count = (s) => devs.filter((d) => d.state === s).length;
     for (const s of ['red', 'amber', 'offline', 'green']) $('k-' + s).textContent = String(count(s));
     const hostSet = new Set(devs.map((d) => d.hostname));
@@ -507,6 +534,59 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     renderReview();
     renderCompliance();
     renderIssues();
+    if (drillState) renderDrill(drillState);
+  }
+
+  function goComp(kind, f) {
+    compState[kind].f = f; $('comp-' + kind).open = true; renderCompliance();
+    const card = $('comp-' + kind);
+    card.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+    card.setAttribute('tabindex', '-1'); card.focus({preventScroll: true});
+  }
+  function goPc(host) {
+    const card = document.getElementById('pc-' + host); if (!card) return;
+    card.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+    card.setAttribute('tabindex', '-1'); card.focus({preventScroll: true});
+  }
+  for (const b of document.querySelectorAll('.kbtn')) b.addEventListener('click', () => {
+    drillState = drillState === b.dataset.state ? null : b.dataset.state;
+    renderDrill(drillState);
+  });
+  function renderDrill(state) {
+    const box = $('kpi-drill');
+    for (const b of document.querySelectorAll('.kbtn')) b.setAttribute('aria-expanded', String(b.dataset.state === state));
+    if (!state) { box.hidden = true; box.replaceChildren(); return; }
+    const compBy = new Map((data.compliance || []).map((r) => [r.hostname, r]));
+    const list = lastDevs.filter((d) => d.state === state);
+    const title = {red: 'Red: act now', amber: 'Amber: watch', offline: 'Offline over 30 minutes', green: 'Green: healthy'}[state];
+    box.replaceChildren(el('h3', '', `${title} · ${list.length} PC${list.length === 1 ? '' : 's'}`));
+    box.append(el('p', 'note', state === 'green' ? 'These PCs have no alerts and are compliant on Windows updates and antivirus.'
+      : state === 'offline' ? 'These PCs have not checked in for over 30 minutes. They may be switched off or off the network.'
+      : 'Why each PC is in this colour. Tap a compliance reason to open its details.'));
+    if (!list.length) { box.append(el('p', 'empty', 'None right now.')); box.hidden = false; return; }
+    const name = {patch: 'Windows updates', av: 'Antivirus'};
+    for (const d of list) {
+      const row = el('div', 'dr-row');
+      const who = el('div'); who.append(el('b', '', d.hostname)); if (d.client) who.append(el('div', 'why', d.client));
+      const why = el('div', 'dr-why');
+      const r = compBy.get(d.hostname);
+      if (r && state !== 'offline') for (const kind of ['patch', 'av']) {
+        const k = r[kind + '_status']; if (!k || k === 'green') continue;
+        const out = r[kind + '_out_days'];
+        const b = el('button'); b.type = 'button';
+        b.append(el('span', 'st ' + k, COMP_LABEL[kind][k]), el('span', 'lk', name[kind] + (out !== null && out !== undefined ? ` · out ${out < 1 ? 'since today' : out + ' day' + (out === 1 ? '' : 's')}` : '')));
+        b.addEventListener('click', () => goComp(kind, k)); why.append(b);
+      }
+      for (const a of (d.alerts || [])) {
+        if (state === 'offline') break;
+        const sp = el('span', 'r'); sp.append(el('span', 'st ' + (a.severity || 'amber'), a.severity === 'red' ? 'Red' : 'Amber'), document.createTextNode(a.message)); why.append(sp);
+      }
+      if (state === 'offline') why.append(el('span', 'r', 'Last seen ' + (d.mins_since_seen === null ? '—' : ago(d.mins_since_seen))));
+      if (!why.children.length) why.append(el('span', 'r', state === 'green' ? 'No issues' : 'See the PC card for details'));
+      const open = el('button', 'btn', 'View PC'); open.type = 'button'; open.addEventListener('click', () => goPc(d.hostname));
+      row.append(who, why, open); box.append(row);
+    }
+    box.hidden = false;
   }
 
   function renderCards(devs) {
@@ -515,7 +595,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     const tpl = $('tpl-pc');
     for (const d of devs) {
       const card = tpl.content.firstElementChild.cloneNode(true);
-      card.dataset.state = d.state;
+      card.dataset.state = d.state; card.id = 'pc-' + d.hostname;
       const v = Object.assign({}, d, {
         seen: d.mins_since_seen === null ? '—' : ago(d.mins_since_seen),
         defender: d.defender_on === true ? 'Real-time protection on' : d.defender_on === false ? 'Real-time protection OFF' : null,
