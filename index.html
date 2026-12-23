@@ -119,7 +119,6 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     .calert:not(.green):hover{border-color:var(--ink)}
     .calert:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
     </style>
-    <div class="calerts" id="comp-alerts" aria-label="Compliance alerts"></div>
 
     <style>
     .iss{display:flex;flex-direction:column;gap:10px}
@@ -819,38 +818,10 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     return td;
   }
   const daysAgo = (n) => n === null || n === undefined ? 'never' : n === 0 ? 'today' : n === 1 ? '1 day ago' : `${n} days ago`;
-  function renderCompAlerts(rows) {
-    const box = $('comp-alerts'); box.replaceChildren();
-    if (!rows.length) return;
-    box.append(el('span', '', 'Compliance:'));
-    const name = {patch: 'Windows updates', av: 'Antivirus'};
-    for (const kind of ['patch', 'av']) {
-      const key = kind + '_status';
-      const bad = ['red', 'amber'].map((k) => [k, rows.filter((r) => r[key] === k).length]).filter(([, n]) => n);
-      const go = (f) => {
-        compState[kind].f = f; $('comp-' + kind).open = true; renderCompliance();
-        const card = $('comp-' + kind);
-        card.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
-        card.setAttribute('tabindex', '-1'); card.focus({preventScroll: true});
-      };
-      if (!bad.length) {
-        const g = el('button', 'calert green'); g.type = 'button'; g.append(el('b', '', '✓'), document.createTextNode(name[kind] + ': all compliant'));
-        g.addEventListener('click', () => go('all')); box.append(g); continue;
-      }
-      for (const [k, n] of bad) {
-        const b = el('button', 'calert ' + k); b.type = 'button';
-        b.append(el('b', '', String(n)), document.createTextNode(`${name[kind]}: ${COMP_LABEL[kind][k].toLowerCase()}`));
-        b.setAttribute('aria-label', `${n} PC${n > 1 ? 's' : ''}, ${name[kind]} ${COMP_LABEL[kind][k]}. Show them in Compliance.`);
-        b.addEventListener('click', () => go(k));
-        box.append(b);
-      }
-    }
-  }
   function renderCompliance() {
     const c = $('client').value;
     const hosts = new Set(data.devices.filter((d) => !c || d.client === c).map((d) => d.hostname));
     const rows = (data.compliance || []).filter((r) => hosts.has(r.hostname));
-    renderCompAlerts(rows);
     if (rows[0]) for (const sp of document.querySelectorAll('.red-after')) sp.textContent = String(rows[0][sp.dataset.k + '_red_after'] ?? sp.textContent);
     for (const kind of ['patch', 'av']) {
       const key = kind + '_status';
