@@ -85,6 +85,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     .kpi b{display:block;font-size:40px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
     </style>
     <div class="kpis">
+      <div class="card kpi" style="--c:var(--teal)" id="kpi-score"><span>DEX score, average of PCs</span><b id="k-score">–</b></div>
       <div class="card kpi" style="--c:var(--bad)"><span>Red: act now</span><b id="k-red">–</b></div>
       <div class="card kpi" style="--c:var(--warn)"><span>Amber: watch</span><b id="k-amber">–</b></div>
       <div class="card kpi" style="--c:var(--off)"><span>Offline over 30 min</span><b id="k-offline">–</b></div>
@@ -115,6 +116,61 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       <div class="cards" id="cards"></div>
     </section>
 
+
+    <style>
+    .tl-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+    .seg button{border:0;background:var(--panel);color:var(--ink);padding:8px 14px;min-height:40px;cursor:pointer}
+    .seg button[aria-pressed=true]{background:var(--teal);color:#fff}
+    .tl-row{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:10px;align-items:center;margin:6px 0}
+    .tl-row>span{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .tl-row svg{display:block;width:100%;height:34px;overflow:visible}
+    .tl-row circle{cursor:pointer}
+    .tl-axis{margin-left:calc(10em + 10px)}
+    .tl-axis svg{display:block;width:100%;height:18px;overflow:visible}
+    .tl-axis text,.tl-row text{fill:var(--muted);font-size:12px}
+    #tl-detail{min-height:1.5em;font-size:14px;margin:8px 0 0}
+    .tl-key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+    .tl-key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--k)}
+    .sum-h{font-weight:800;font-size:20px;color:var(--ink)}
+    .tag{display:inline-block;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:500;margin:0 4px 2px 0;white-space:nowrap}
+    .tag.unsupported{background:var(--bad);color:#fff}.tag.behind{background:var(--warn);color:#fff}
+    .tag.remote{border:1px solid var(--warn);color:var(--warn)}.tag.new{border:1px solid var(--teal);color:var(--teal)}
+    .tag.ok{color:var(--muted);padding-left:0}
+    .why{display:block;color:var(--muted);font-size:12px}
+    .sw .sw-q{width:100%;margin:8px 0}
+    .pc-score{display:flex;align-items:baseline;gap:8px}
+    .score-n{font-size:40px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--b,var(--muted))}
+    .pc-score[data-band=good]{--b:var(--ok)}.pc-score[data-band=fair]{--b:var(--warn)}.pc-score[data-band=poor]{--b:var(--bad)}
+    .score-of{color:var(--muted);font-size:14px}
+    .score-d summary{color:var(--teal);font-size:14px}
+    .parts{display:grid;gap:6px;margin:8px 0}
+    .part{display:grid;grid-template-columns:6.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:13px}
+    .part i{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.part em{display:block;height:100%;background:var(--teal)}
+    .part b{font-weight:400;text-align:right;font-variant-numeric:tabular-nums}
+    .reasons{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}
+    .rag{display:inline-flex;flex-wrap:wrap;gap:6px;vertical-align:middle;margin:4px 0}
+    .chip{--k:var(--off);border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:99px;padding:4px 11px;min-height:34px;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+    .chip::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--k)}
+    .chip.red{--k:var(--bad)}.chip.amber{--k:var(--warn)}.chip.green{--k:var(--ok)}
+    .chip b{font-weight:800}
+    .chip[aria-pressed=true]{background:var(--k);border-color:var(--k);color:#fff}.chip[aria-pressed=true]::before{background:#fff}
+    .chip:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+    .sw-h{font-weight:500}.sw summary{color:var(--teal)}.sw-note{margin:6px 0 0}
+    .sw table{table-layout:fixed}.sw th:nth-child(1){width:42%}.sw th:nth-child(2){width:22%}
+    .sw td{overflow-wrap:anywhere}.sw .tag{white-space:normal}
+    @media(max-width:600px){.tl-row{grid-template-columns:minmax(0,6em) minmax(0,1fr)}.tl-axis{margin-left:calc(6em + 10px)}}
+    </style>
+    <section class="card" id="timeline-card">
+      <div class="tl-head">
+        <h2>Crashes and freezes</h2>
+        <div class="seg" role="group" aria-label="Time range"><button data-days="1" aria-pressed="true">Today</button><button data-days="7" aria-pressed="false">Last 7 days</button></div>
+      </div>
+      <p class="note">One dot per event, at the time it happened. Tap or hover a dot for the app and error.</p>
+      <div class="tl-key"><span style="--k:var(--bad)">App crash</span><span style="--k:var(--warn)">App froze</span><span style="--k:var(--ink)">Blue screen</span></div>
+      <div id="timeline"></div>
+      <p id="tl-detail" role="status"></p>
+    </section>
     <style>
     .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:12px}
     .chart{position:relative;min-height:210px}.chart svg{display:block;width:100%;height:auto;overflow:visible}
@@ -123,8 +179,11 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     .legend span::before{content:"";display:inline-block;width:12px;height:3px;margin-right:6px;vertical-align:middle;background:var(--k)}
     </style>
     <section>
-      <h2>Last 24 hours</h2>
-      <p class="note">Hourly averages. Sustained memory above 90% usually means a restart or more RAM is needed.</p>
+      <h2>Trends</h2>
+      <p class="note">The DEX score by day, then memory and CPU as hourly averages over the last 24 hours. Sustained memory above 90% usually means a restart or more RAM is needed.</p>
+      <div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 2px;font-size:16px">DEX score, last 30 days</h3>
+        <p class="note" style="margin:0 0 6px">Saved once a day per PC. Stability counts 35, speed 25, health 20, security 20.</p>
+        <div class="chart" id="ch-score"></div></div>
       <div class="two">
         <div class="card"><h3 style="margin:0 0 6px;font-size:16px">Memory in use</h3><div class="chart" id="ch-mem"></div></div>
         <div class="card"><h3 style="margin:0 0 6px;font-size:16px">CPU in use</h3><div class="chart" id="ch-cpu"></div></div>
@@ -157,11 +216,12 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       <div class="scroll"><table class="stack"><thead><tr><th>When</th><th>PC</th><th>Change</th><th>Alert</th></tr></thead><tbody id="alerts"></tbody></table></div>
     </section>
 
-    <section class="card">
-      <h2>Installed software</h2>
-      <p class="note"><b id="n-apps">–</b> different apps, most widely installed first.</p>
-      <input type="search" id="sw-q" placeholder="Filter by app or publisher" aria-label="Filter software" style="width:min(100%,340px);margin-bottom:10px">
-      <div class="scroll"><table class="stack"><thead><tr><th>App</th><th>Publisher</th><th>Versions</th><th style="text-align:right">PCs</th></tr></thead><tbody id="software"></tbody></table></div>
+    <section class="card" id="review-card">
+      <details id="review">
+        <summary><span class="sum-h">Software across your PCs</span> <span class="rag" id="review-rag"></span></summary>
+        <p class="note" style="margin-top:10px">Red: out of date, the vendor no longer supports it. Amber: older than the version on your other PCs, or a remote-access tool to confirm is approved. Green: no issue found. Tap a colour to list those apps; the list starts with red and amber.</p>
+        <div class="scroll"><table class="stack"><thead><tr><th>App</th><th>PC</th><th>Version</th><th>Why</th></tr></thead><tbody id="review-rows"></tbody></table></div>
+      </details>
     </section>
 
     <p class="note" style="margin:30px 0">Data comes from the DEX agent on each PC, which checks in every 15 minutes. This page refreshes every 5 minutes while open.</p>
@@ -173,6 +233,8 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     <div class="pc-head"><span class="pc-name" data-f="hostname"></span><span class="pill" data-f="state"></span></div>
     <p class="sub"><span data-f="model"></span> · <span data-f="chassis"></span> · <span data-f="os"></span></p>
     <p class="sub"><span data-f="client"></span> · Signed in: <span data-f="user_name"></span> · Last check-in <span data-f="seen"></span></p>
+    <div class="pc-score"><b class="score-n"></b><span class="score-of">/ 100 DEX score</span></div>
+    <details class="score-d"><summary>Why this score</summary><div class="parts"></div><ul class="reasons"></ul></details>
     <div class="meter"><span>CPU in use</span><i><em data-m="cpu_pct"></em></i><b><span data-f="cpu_pct"></span>%</b></div>
     <div class="meter"><span>Memory in use</span><i><em data-m="mem_pct"></em></i><b><span data-f="mem_pct"></span>%</b></div>
     <div class="meter"><span>C: drive used</span><i><em data-m="c_used"></em></i><b><span data-f="c_free_pct"></span>% free</b></div>
@@ -200,6 +262,11 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       <dt>IP address</dt><dd data-f="ip"></dd>
       <dt>Agent version</dt><dd data-f="agent_version"></dd>
     </dl></details>
+    <details class="sw"><summary><span class="sw-h">Software</span> <span class="rag"></span></summary>
+      <p class="sw-note note"></p>
+      <input type="search" class="sw-q" placeholder="Filter this PC's apps" aria-label="Filter this PC's apps">
+      <div class="scroll"><table class="stack"><thead><tr><th>App</th><th>Version</th><th>Status</th></tr></thead><tbody class="sw-rows"></tbody></table></div>
+    </details>
   </article>
 </template>
 
@@ -217,7 +284,8 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
   const fmtTime = (iso) => new Date(iso).toLocaleString(undefined, {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'});
   // Line colours avoid the red/amber/green used for status.
   const COLORS = ['#0d7680', '#3f5fbf', '#8a4fbf', '#6b7280', '#0e7490', '#7c3aed', '#1e3a8a', '#9d174d'];
-  let data = {devices: [], alerts: [], trend: [], stability: [], software: []};
+  let data = {devices: [], alerts: [], trend: [], stability: [], devsw: [], events: [], scores: {current: [], history: []}};
+  let tlDays = 1;
   let timer = null;
 
   $('google').addEventListener('click', async () => {
@@ -228,7 +296,13 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
   for (const b of document.querySelectorAll('.signout')) b.addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
   $('refresh').addEventListener('click', () => load());
   $('client').addEventListener('change', () => render());
-  $('sw-q').addEventListener('input', () => renderSoftware());
+  for (const b of document.querySelectorAll('.seg button')) b.addEventListener('click', async () => {
+    tlDays = Number(b.dataset.days);
+    for (const o of document.querySelectorAll('.seg button')) o.setAttribute('aria-pressed', String(o === b));
+    $('tl-detail').textContent = '';
+    try { data.events = await rpc('portal_events', {p_days: tlDays}); } catch (e) { $('tl-detail').textContent = 'Could not load: ' + e.message; }
+    renderTimeline();
+  });
 
   async function rpc(name, args) {
     const {data: d, error} = await sb.rpc(name, args || {});
@@ -254,9 +328,10 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
   async function load() {
     $('refresh').disabled = true;
     try {
-      const [devices, alerts, trend, stability, software] = await Promise.all(
-        [rpc('portal_devices'), rpc('portal_alerts', {p_days: 7}), rpc('portal_trend'), rpc('portal_stability'), rpc('portal_software')]);
-      data = {devices, alerts, trend, stability, software};
+      const [devices, alerts, trend, stability, devsw, events, scores] = await Promise.all(
+        [rpc('portal_devices'), rpc('portal_alerts', {p_days: 7}), rpc('portal_trend'), rpc('portal_stability'),
+         rpc('portal_device_software'), rpc('portal_events', {p_days: tlDays}), rpc('portal_scores', {p_days: 30})]);
+      data = {devices, alerts, trend, stability, devsw, events, scores};
       $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
       render();
     } catch (e) {
@@ -269,6 +344,15 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     const devs = data.devices.filter((d) => !c || d.client === c);
     const count = (s) => devs.filter((d) => d.state === s).length;
     for (const s of ['red', 'amber', 'offline', 'green']) $('k-' + s).textContent = String(count(s));
+    const hostSet = new Set(devs.map((d) => d.hostname));
+    const cur = (data.scores.current || []).filter((x) => hostSet.has(x.hostname) && x.score !== null && x.score !== undefined);
+    $('k-score').textContent = cur.length ? String(Math.round(cur.reduce((a, x) => a + x.score, 0) / cur.length)) : '–';
+    const hist = (data.scores.history || []).filter((x) => hostSet.has(x.hostname)).map((x) => ({hostname: x.hostname, hour: x.day + 'T12:00:00+08:00', score: x.score}));
+    if (new Set(hist.map((x) => x.hostname)).size > 1) {
+      const days = [...new Set(hist.map((x) => x.hour))];
+      for (const d of days) { const v = hist.filter((x) => x.hour === d); hist.push({hostname: 'Average', hour: d, score: Math.round(v.reduce((a, x) => a + x.score, 0) / v.length)}); }
+    }
+    drawChart($('ch-score'), 'score', 'DEX score', hist, {dates: true, unit: '', empty: 'The first daily score is saved within the hour.'});
     const attn = devs.length - count('green');
     $('headline').textContent = !devs.length ? 'No PCs have checked in yet' : attn ? `${attn} of ${devs.length} PCs need attention` : `All ${devs.length} PCs are healthy`;
     renderCards(devs);
@@ -277,7 +361,8 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     drawChart($('ch-cpu'), 'cpu_pct', 'CPU in use', data.trend.filter((t) => hosts.has(t.hostname)));
     renderStability();
     renderAlerts(data.alerts.filter((a) => !c || a.client === c));
-    renderSoftware();
+    renderTimeline();
+    renderReview();
   }
 
   function renderCards(devs) {
@@ -300,23 +385,58 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
         const p = Number(v[m.dataset.m]); if (!Number.isFinite(p)) continue;
         const w = Math.max(0, Math.min(100, p)); m.style.width = w + '%'; m.className = w >= 90 ? 'crit' : w >= 80 ? 'hi' : '';
       }
+      const sc = (data.scores.current || []).find((x) => x.hostname === d.hostname);
+      const scoreBox = card.querySelector('.pc-score');
+      if (sc && sc.score !== null && sc.score !== undefined) {
+        scoreBox.dataset.band = sc.score >= 80 ? 'good' : sc.score >= 60 ? 'fair' : 'poor';
+        card.querySelector('.score-n').textContent = String(sc.score);
+        const parts = card.querySelector('.parts');
+        for (const [k, label, max] of [['stability', 'Stability', 35], ['speed', 'Speed', 25], ['health', 'Health', 20], ['security', 'Security', 20]]) {
+          const v = Number(sc[k]); const row = el('div', 'part'); const bar = el('i'); const fillEm = el('em');
+          fillEm.style.width = Math.max(0, Math.min(100, (v / max) * 100)) + '%'; bar.append(fillEm);
+          row.append(el('span', '', label), bar, el('b', '', `${v} / ${max}`)); parts.append(row);
+        }
+        const rs = card.querySelector('.reasons');
+        const reasons = Array.isArray(sc.reasons) ? sc.reasons : [];
+        if (!reasons.length) rs.append(el('li', '', 'Full marks on every check.'));
+        for (const r of reasons) rs.append(el('li', '', `−${r.lost}: ${r.text}`));
+      } else {
+        card.querySelector('.score-n').textContent = '–';
+        card.querySelector('.score-d').hidden = true;
+      }
       const ul = card.querySelector('.alerts');
       const list = Array.isArray(d.alerts) ? d.alerts : [];
       if (!list.length) ul.append(el('li', 'none', 'No active alerts'));
       for (const a of list) ul.append(el('li', a.severity === 'red' ? 'red' : '', show(a.message)));
+      const apps = data.devsw.filter((x) => x.hostname === d.hostname);
+      const tb = card.querySelector('.sw-rows'), q = card.querySelector('.sw-q');
+      const det = card.querySelector('details.sw'), rag = card.querySelector('.rag'), note = card.querySelector('.sw-note');
+      const st = {f: 'all', def: 'all'};
+      const fill = () => {
+        ragChips(rag, apps, st, () => { det.open = true; fill(); });
+        note.textContent = !apps.length ? 'Software list not received yet.' : st.f === 'all' ? `All ${apps.length} apps, flagged ones first. Tap a colour to show only those.` : `Showing ${LV[st.f].toLowerCase()} only. Tap the colour again to show all.`;
+        const f = q.value.trim().toLowerCase();
+        let rows = st.f === 'all' ? apps : apps.filter((x) => level(x) === st.f);
+        if (f) rows = rows.filter((x) => `${x.name} ${x.publisher || ''}`.toLowerCase().includes(f));
+        tb.replaceChildren(...rows.map((x) => { const tr = el('tr'); const st = el('td'); st.append(...tags(x));
+          tr.append(el('td', '', show(x.name)), el('td', '', show(x.version)), st); return tr; }));
+        if (!rows.length) { const tr = el('tr'); const td = el('td', 'empty', apps.length ? 'No apps in this group.' : 'No software list yet.'); td.colSpan = 3; tr.append(td); tb.append(tr); }
+      };
+      q.addEventListener('input', fill); fill();
       box.append(card);
     }
   }
 
-  function drawChart(box, metric, label, rows) {
+  function drawChart(box, metric, label, rows, opts = {}) {
     box.replaceChildren();
-    const pts = rows.filter((r) => r[metric] !== null).map((r) => ({host: r.hostname, t: new Date(r.hour), v: Number(r[metric])}));
-    if (!pts.length) { box.append(el('p', 'empty', 'No check-ins in the last 24 hours.')); return; }
+    const unit = opts.unit === undefined ? '%' : opts.unit;
+    const pts = rows.filter((r) => r[metric] !== null && r[metric] !== undefined).map((r) => ({host: r.hostname, t: new Date(r.hour), v: Number(r[metric])}));
+    if (!pts.length) { box.append(el('p', 'empty', opts.empty || 'No check-ins in the last 24 hours.')); return; }
     const hosts = [...new Set(pts.map((p) => p.host))].sort();
     const col = (h) => COLORS[hosts.indexOf(h) % COLORS.length];
     const W = Math.max(260, box.clientWidth || 400), H = 190, m = {t: 8, r: 12, b: 24, l: 38};
     let t0 = Math.min(...pts.map((p) => +p.t)), t1 = Math.max(...pts.map((p) => +p.t));
-    if (t0 === t1) { t0 -= 3600e3; t1 += 3600e3; }
+    if (t0 === t1) { const pad = opts.dates ? 86400e3 : 3600e3; t0 -= pad; t1 += pad; }
     const X = (t) => m.l + ((+t - t0) / (t1 - t0)) * (W - m.l - m.r);
     const Y = (v) => m.t + (1 - v / 100) * (H - m.t - m.b);
     const ns = 'http://www.w3.org/2000/svg';
@@ -326,18 +446,27 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     const add = (tag, attrs, text) => { const n = document.createElementNS(ns, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text !== undefined) n.textContent = text; svg.append(n); return n; };
     for (const v of [0, 50, 100]) {
       add('line', {x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: 'var(--line)'});
-      add('text', {x: m.l - 6, y: Y(v) + 4, 'text-anchor': 'end'}, v + '%');
+      add('text', {x: m.l - 6, y: Y(v) + 4, 'text-anchor': 'end'}, v + unit);
     }
-    const nT = Math.max(2, Math.floor((W - m.l) / 90));
-    for (let i = 0; i <= nT; i++) {
-      const t = t0 + (i / nT) * (t1 - t0);
-      add('text', {x: X(t), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === nT ? 'end' : 'middle'},
-        new Date(t).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'}));
+    let ticks;
+    if (opts.dates) {
+      // One label per day that has data, thinned so labels never overlap.
+      const days = [...new Set(pts.map((p) => +p.t))].sort((x, y) => x - y);
+      const step = Math.max(1, Math.ceil(days.length / Math.max(2, Math.floor((W - m.l) / 70))));
+      ticks = days.filter((_, i) => i % step === 0);
+    } else {
+      const nT = Math.max(2, Math.floor((W - m.l) / 90));
+      ticks = Array.from({length: nT + 1}, (_, i) => t0 + (i / nT) * (t1 - t0));
     }
+    ticks.forEach((t, i) => {
+      const x = X(t);
+      add('text', {x, y: H - 6, 'text-anchor': x - m.l < 24 ? 'start' : W - m.r - x < 24 ? 'end' : 'middle'},
+        opts.dates ? new Date(t).toLocaleDateString(undefined, {day: 'numeric', month: 'short'}) : new Date(t).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'}));
+    });
     for (const h of hosts) {
       const s = pts.filter((p) => p.host === h).sort((a, b) => a.t - b.t);
       add('polyline', {points: s.map((p) => `${X(p.t)},${Y(p.v)}`).join(' '), fill: 'none', stroke: col(h), 'stroke-width': 2});
-      for (const p of s) { const c = add('circle', {cx: X(p.t), cy: Y(p.v), r: s.length === 1 ? 4 : 3, fill: col(h)}); c.append(Object.assign(document.createElementNS(ns, 'title'), {textContent: `${h} ${fmtTime(p.t)}: ${p.v}%`})); }
+      for (const p of s) { const c = add('circle', {cx: X(p.t), cy: Y(p.v), r: s.length === 1 ? 4 : 3, fill: col(h)}); c.append(Object.assign(document.createElementNS(ns, 'title'), {textContent: `${h} ${opts.dates ? p.t.toLocaleDateString() : fmtTime(p.t)}: ${p.v}${unit}`})); }
     }
     box.append(svg);
     if (hosts.length > 1) {
@@ -371,13 +500,94 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     }
   }
 
-  function renderSoftware() {
-    const tb = $('software'); tb.replaceChildren();
-    const q = $('sw-q').value.trim().toLowerCase();
-    const list = q ? data.software.filter((s) => `${s.name} ${s.publisher || ''}`.toLowerCase().includes(q)) : data.software;
-    $('n-apps').textContent = String(data.software.length);
-    if (!list.length) { const tr = el('tr'); const td = el('td', 'empty', q ? 'No app matches that filter.' : 'No software reported yet.'); td.colSpan = 4; tr.append(td); tb.append(tr); return; }
-    tb.replaceChildren(...list.map((s) => { const tr = el('tr'); tr.append(el('td', '', show(s.name)), el('td', '', show(s.publisher)), el('td', '', show(s.versions)), el('td', 'num', show(s.pcs))); return tr; }));
+  const level = (x) => x.status === 'unsupported' ? 'red' : (x.status === 'behind' || x.remote_access) ? 'amber' : 'green';
+  const LV = {red: 'Out of date', amber: 'Check', green: 'No issue found', attention: 'Red and amber', all: 'All'};
+  // Three coloured count buttons. Pressing one shows only that group; pressing it again goes back to the default.
+  function ragChips(holder, apps, state, onPick) {
+    const n = {red: 0, amber: 0, green: 0};
+    for (const a of apps) n[level(a)]++;
+    holder.replaceChildren(...['red', 'amber', 'green'].map((k) => {
+      const b = el('button', 'chip ' + k); b.type = 'button';
+      b.append(el('b', '', String(n[k])), document.createTextNode(' ' + LV[k]));
+      b.setAttribute('aria-pressed', String(state.f === k));
+      b.setAttribute('aria-label', `${n[k]} ${LV[k]}: show these apps`);
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); state.f = state.f === k ? state.def : k; onPick(); });
+      return b;
+    }));
+  }
+  function tags(x) {
+    const t = [];
+    if (x.status === 'unsupported') t.push(el('span', 'tag unsupported', 'Out of date: unsupported'));
+    if (x.status === 'behind') t.push(el('span', 'tag behind', 'Older than on other PCs'));
+    if (x.remote_access) t.push(el('span', 'tag remote', 'Remote access'));
+    if (x.new_this_week) t.push(el('span', 'tag new', 'New this week'));
+    if (!t.length) t.push(el('span', 'tag ok', 'No issue found'));
+    const why = x.status_note || x.remote_note;
+    if (why) t.push(el('span', 'why', why));
+    return t;
+  }
+
+  const reviewState = {f: 'attention', def: 'attention'};
+  function renderReview() {
+    const c = $('client').value;
+    const hosts = new Set(data.devices.filter((d) => !c || d.client === c).map((d) => d.hostname));
+    const all = data.devsw.filter((x) => hosts.has(x.hostname));
+    ragChips($('review-rag'), all, reviewState, () => { $('review').open = true; renderReview(); });
+    const order = {red: 0, amber: 1, green: 2};
+    const list = all.filter((x) => reviewState.f === 'attention' ? level(x) !== 'green' : level(x) === reviewState.f)
+      .sort((a, b) => order[level(a)] - order[level(b)] || a.name.localeCompare(b.name));
+    const tb = $('review-rows');
+    if (!list.length) {
+      const tr = el('tr'); const td = el('td', 'empty', !all.length ? 'No software lists received yet.' : reviewState.f === 'attention' ? 'Nothing red or amber. All software looks fine.' : 'No apps in this group.');
+      td.colSpan = 4; tr.append(td); tb.replaceChildren(tr); return;
+    }
+    tb.replaceChildren(...list.map((x) => { const tr = el('tr'); const why = el('td'); why.append(...tags(x));
+      tr.append(el('td', '', show(x.name)), el('td', '', show(x.hostname)), el('td', '', show(x.version)), why); return tr; }));
+  }
+
+  function renderTimeline() {
+    const box = $('timeline'); box.replaceChildren();
+    const c = $('client').value;
+    const devs = data.devices.filter((d) => !c || d.client === c);
+    if (!devs.length) { box.append(el('p', 'empty', 'No PCs yet.')); return; }
+    const now = Date.now();
+    const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+    const t0 = tlDays <= 1 ? +midnight : now - tlDays * 86400e3, t1 = Math.max(now, t0 + 3600e3);
+    const ns = 'http://www.w3.org/2000/svg';
+    const W = Math.max(200, (box.clientWidth || 600) - (innerWidth <= 600 ? 96 : 170));
+    const X = (t) => ((t - t0) / (t1 - t0)) * W;
+    const colour = {crash: 'var(--bad)', hang: 'var(--warn)', bluescreen: 'var(--ink)'};
+    const label = {crash: 'crashed', hang: 'froze', bluescreen: 'blue screen'};
+    const fmt = (t) => new Date(t).toLocaleString(undefined, tlDays <= 1 ? {hour: '2-digit', minute: '2-digit'} : {weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+    const mk = (tag, attrs) => { const n = document.createElementNS(ns, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+    let total = 0;
+    for (const d of devs) {
+      const evs = data.events.filter((e) => e.hostname === d.hostname && +new Date(e.at) >= t0);
+      total += evs.length;
+      const row = el('div', 'tl-row');
+      const name = el('span', '', d.hostname); name.title = d.hostname;
+      const svg = mk('svg', {viewBox: `0 0 ${W} 34`, role: 'img', 'aria-label': `${d.hostname}: ${evs.length} crashes or freezes`});
+      svg.append(mk('line', {x1: 0, x2: W, y1: 17, y2: 17, stroke: 'var(--line)', 'stroke-width': 2}));
+      if (!evs.length) { const t = mk('text', {x: 4, y: 12}); t.textContent = 'none'; svg.append(t); }
+      for (const e of evs) {
+        const dot = mk('circle', {cx: X(+new Date(e.at)), cy: 17, r: 6, fill: colour[e.kind] || 'var(--off)', 'fill-opacity': 0.85, tabindex: 0});
+        const text = `${fmt(e.at)} · ${d.hostname} · ${e.app || 'Unknown app'} ${label[e.kind] || e.kind}${e.detail ? ' (' + e.detail + ')' : ''}`;
+        const ttl = mk('title', {}); ttl.textContent = text; dot.append(ttl);
+        const showIt = () => { $('tl-detail').textContent = text; };
+        dot.addEventListener('click', showIt); dot.addEventListener('focus', showIt); dot.addEventListener('mouseenter', showIt);
+        svg.append(dot);
+      }
+      row.append(name, svg); box.append(row);
+    }
+    const axis = el('div', 'tl-axis'); const asvg = mk('svg', {viewBox: `0 0 ${W} 18`});
+    const ticks = [];
+    if (tlDays <= 1) { for (let h = 0; h <= 24; h += (W < 420 ? 6 : 3)) { const t = +midnight + h * 3600e3; if (t <= t1) ticks.push([t, String(h).padStart(2, '0') + ':00']); } }
+    else { for (let i = tlDays; i >= 0; i--) { const dd = new Date(now - i * 86400e3); dd.setHours(0, 0, 0, 0); if (+dd >= t0) ticks.push([+dd, dd.toLocaleDateString(undefined, {weekday: 'short'})]); } }
+    for (const [t, txt] of ticks) {
+      const x = X(t); const n = mk('text', {x, y: 13, 'text-anchor': x < 20 ? 'start' : x > W - 20 ? 'end' : 'middle'}); n.textContent = txt; asvg.append(n);
+    }
+    axis.append(asvg); box.append(axis);
+    if (!total) $('tl-detail').textContent = tlDays <= 1 ? 'No crashes or freezes today.' : 'No crashes or freezes in the last 7 days.';
   }
 
   let lastW = innerWidth;
