@@ -178,6 +178,15 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     .compg>summary .comp-pct{font-size:32px}
     .compg>summary .note{margin:0}
     .cg-mark{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+    .crow-btn{display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:6px 0;min-height:40px;font:inherit;font-weight:500;color:var(--ink);cursor:pointer;text-align:left}
+    .crow-btn:hover span:last-child{text-decoration:underline}
+    .crow-btn .chev{width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);flex:none}
+    .crow-btn[aria-expanded=true] .chev{transform:rotate(45deg)}
+    .cdet td{background:var(--bg)}
+    .cout{font-size:13px;color:var(--muted);margin-left:8px;white-space:nowrap}
+    .cdl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 16px;margin:4px 0 6px;font-size:14px}
+    .cdl dt{color:var(--muted)}.cdl dd{margin:0}
+    @media (max-width:640px){.cdl{grid-template-columns:1fr}.cdl dd{margin-bottom:6px}}
     .comp-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0}
     .comp-pct{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--b,var(--muted))}
     .comp-pct[data-band=good]{--b:var(--ok)}.comp-pct[data-band=fair]{--b:var(--warn)}.comp-pct[data-band=poor]{--b:var(--bad)}
@@ -194,13 +203,13 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
           <summary><span class="sum-h">Patch compliance</span><b class="comp-pct" id="patch-pct">–</b><span class="note" id="patch-sub"></span><span class="cg-mark" id="patch-mark"></span></summary>
           <div class="rag" id="patch-rag" style="margin-top:12px"></div>
           <p class="note">Compliant: an update installed in the last 30 days, nothing waiting, no restart pending. Important (amber): out of compliance for less than <span class="red-after" data-k="patch">7</span> days. Critical (red): out of compliance for <span class="red-after" data-k="patch">7</span> days or more.</p>
-          <div class="scroll"><table class="stack"><thead><tr><th>PC</th><th>Status</th><th>Last update</th><th>Waiting</th></tr></thead><tbody id="patch-rows"></tbody></table></div>
+          <div class="scroll"><table class="stack"><thead><tr><th>PC</th><th>Status</th></tr></thead><tbody id="patch-rows"></tbody></table></div>
         </details>
         <details class="card compg" id="comp-av">
           <summary><span class="sum-h">Antivirus compliance</span><b class="comp-pct" id="av-pct">–</b><span class="note" id="av-sub"></span><span class="cg-mark" id="av-mark"></span></summary>
           <div class="rag" id="av-rag" style="margin-top:12px"></div>
           <p class="note">Compliant: real-time protection on, virus definitions 3 days old or newer, tamper protection on, a quick scan in the last 7 days. Important (amber): out of compliance for less than <span class="red-after" data-k="av">2</span> days. Critical (red): out of compliance for <span class="red-after" data-k="av">2</span> days or more.</p>
-          <div class="scroll"><table class="stack"><thead><tr><th>PC</th><th>Status</th><th>Antivirus</th><th>Definitions</th><th>Last scan</th></tr></thead><tbody id="av-rows"></tbody></table></div>
+          <div class="scroll"><table class="stack"><thead><tr><th>PC</th><th>Status</th></tr></thead><tbody id="av-rows"></tbody></table></div>
         </details>
       </div>
     </section>
@@ -762,6 +771,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
   }
 
   const compState = {patch: {f: 'attn', def: 'attn'}, av: {f: 'attn', def: 'attn'}};
+  const compOpen = new Set();
   const COMP_LABEL = {patch: {red: 'Critical', amber: 'Important', green: 'Compliant'}, av: {red: 'Critical', amber: 'Important', green: 'Compliant'}};
   function compChips(holder, rows, kind, onPick) {
     const st = compState[kind], key = kind + '_status';
@@ -806,30 +816,50 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
         .sort((a, b) => (rank[a[key]] - rank[b[key]]) || ((b[kind + '_out_days'] ?? -1) - (a[kind + '_out_days'] ?? -1)) || String(a.hostname).localeCompare(String(b.hostname)));
       const tb = $(kind + '-rows');
       if (!list.length) {
-        const tr = el('tr'); const td = el('td', 'empty', !rows.length ? 'No PCs yet.' : f === 'attn' ? `All ${rows.length} PCs are compliant. Tap Compliant to list them.` : 'No PCs in this group.'); td.colSpan = kind === 'patch' ? 4 : 5; tr.append(td); tb.replaceChildren(tr); continue;
+        const tr = el('tr'); const td = el('td', 'empty', !rows.length ? 'No PCs yet.' : f === 'attn' ? `All ${rows.length} PCs are compliant. Tap Compliant to list them.` : 'No PCs in this group.'); td.colSpan = 2; tr.append(td); tb.replaceChildren(tr); continue;
       }
-      tb.replaceChildren(...list.map((r) => {
-        const tr = el('tr');
-        const pc = el('td'); pc.append(el('div', '', show(r.hostname)), el('div', 'why', r.os_version ? 'Windows ' + r.os_version : ''));
+      tb.replaceChildren();
+      for (const r of list) {
+        const st = r[key], out = r[kind + '_out_days'];
+        const tr = el('tr', 'crow');
+        const pcTd = el('td');
+        const btn = el('button', 'crow-btn'); btn.type = 'button'; btn.setAttribute('aria-expanded', String(compOpen.has(kind + r.hostname)));
+        btn.append(el('span', 'chev'), el('span', '', show(r.hostname)));
+        pcTd.append(btn);
+        const stTd = el('td'); stTd.append(el('span', 'st ' + st, COMP_LABEL[kind][st]));
+        if (st !== 'green' && out !== null && out !== undefined) stTd.append(el('span', 'cout', out < 1 ? 'out since today' : `out ${out} day${out === 1 ? '' : 's'}`));
+        tr.append(pcTd, stTd);
+        const dtr = el('tr', 'cdet'); dtr.hidden = !compOpen.has(kind + r.hostname);
+        const dtd = el('td'); dtd.colSpan = 2; const dl = el('dl', 'cdl');
+        const add = (k, v) => { if (v === null || v === undefined || v === '') return; dl.append(el('dt', '', k)); const dd = el('dd'); if (v instanceof Node) dd.append(v); else dd.textContent = v; dl.append(dd); };
+        const rs = r[kind + '_reasons'] || [];
+        if (rs.length) { const ul = el('ul', 'rsn'); for (const t of rs) ul.append(el('li', '', t)); add('What is wrong', ul); }
+        if (st !== 'green') add('Out of compliance', (out < 1 ? 'Since today' : `${out} day${out === 1 ? '' : 's'}`) + (st === 'amber' ? ` · critical after ${r[kind + '_red_after']}` : ''));
+        add('Windows', r.os_version ? 'Windows ' + r.os_version : null);
         if (kind === 'patch') {
-          const last = r.patch_date ? `${r.patch_kb || 'Update'} on ${new Date(r.patch_date + 'T00:00:00').toLocaleDateString(undefined, {day: 'numeric', month: 'short'})} (${daysAgo(r.patch_days)})` : 'No history';
-          const waiting = el('td', '', (r.pending ? `${r.pending} update${r.pending === 1 ? '' : 's'}` : 'None') + (r.reboot ? ', restart needed' : ''));
+          add('Last update', r.patch_date ? `${r.patch_kb || 'Update'} on ${new Date(r.patch_date + 'T00:00:00').toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'})} (${daysAgo(r.patch_days)})` : 'No history');
           const names = Array.isArray(r.pending_list) ? r.pending_list : [];
-          if (names.length) { const ul = el('ul', 'rsn'); for (const n of names) ul.append(el('li', '', n)); waiting.append(ul); }
-          tr.append(pc, statusCell(r.patch_status, COMP_LABEL.patch[r.patch_status], r.patch_reasons, r.patch_out_days, r.patch_red_after), el('td', '', last), waiting);
+          const w = el('div', '', (r.pending ? `${r.pending} update${r.pending === 1 ? '' : 's'}` : 'None') + (r.reboot ? ', restart needed' : ''));
+          if (names.length) { const ul = el('ul', 'rsn'); for (const n of names) ul.append(el('li', '', n)); w.append(ul); }
+          add('Waiting', w);
         } else {
-          const av = el('td', '', show(r.av_products));
-          av.append(el('div', 'why', [r.realtime === true ? 'Real-time on' : r.realtime === false ? 'Real-time OFF' : null, r.tamper === true ? 'Tamper protection on' : r.tamper === false ? 'Tamper protection off' : null].filter(Boolean).join(' · ')));
-          const defs = el('td', '', r.sig_age === null || r.sig_age === undefined ? '—' : `Updated ${daysAgo(r.sig_age)}`);
-          if (r.sig_version) defs.append(el('div', 'why', 'Version ' + r.sig_version));
-          const scan = el('td', '', 'Quick: ' + daysAgo(r.quick_age)); scan.append(el('div', 'why', 'Full: ' + daysAgo(r.full_age)));
-          tr.append(pc, statusCell(r.av_status, COMP_LABEL.av[r.av_status], r.av_reasons, r.av_out_days, r.av_red_after), av, defs, scan);
+          add('Antivirus', show(r.av_products));
+          add('Real-time protection', r.realtime === true ? 'On' : r.realtime === false ? 'Off' : null);
+          add('Tamper protection', r.tamper === true ? 'On' : r.tamper === false ? 'Off' : null);
+          add('Definitions', r.sig_age === null || r.sig_age === undefined ? null : `Updated ${daysAgo(r.sig_age)}` + (r.sig_version ? ` (version ${r.sig_version})` : ''));
+          add('Last scan', `Quick ${daysAgo(r.quick_age)} · Full ${daysAgo(r.full_age)}`);
         }
-        return tr;
-      }));
+        dtd.append(dl); dtr.append(dtd);
+        btn.addEventListener('click', () => {
+          const id = kind + r.hostname, open = !compOpen.has(id);
+          if (open) compOpen.add(id); else compOpen.delete(id);
+          dtr.hidden = !open; btn.setAttribute('aria-expanded', String(open));
+        });
+        tb.append(tr, dtr);
+      }
       const hidden = f === 'attn' ? rows.length - list.length : 0;
       if (hidden) {
-        const tr = el('tr'); const td = el('td', 'empty'); td.colSpan = kind === 'patch' ? 4 : 5;
+        const tr = el('tr'); const td = el('td', 'empty'); td.colSpan = 2;
         const b = el('button', 'btn', `Show the ${hidden} compliant PC${hidden > 1 ? 's' : ''} too`); b.type = 'button';
         b.addEventListener('click', () => { compState[kind].f = 'all'; renderCompliance(); });
         td.append(b); tr.append(td); tb.append(tr);
