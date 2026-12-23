@@ -205,10 +205,14 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       </div>
     </section>
     <style>
-    .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
+    .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px;align-items:start}
     .pc{border-left:6px solid var(--c,var(--off));display:grid;gap:10px;align-content:start}
     .pc[data-state=green]{--c:var(--ok)}.pc[data-state=amber]{--c:var(--warn)}.pc[data-state=red]{--c:var(--bad)}
     .pc-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+    .pc-head .pc-name{margin-right:auto}
+    .pc-mini{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}.pc-mini b{font-size:18px;color:var(--ink)}
+    .pc-more>summary{font-weight:500}
+    .pc-body{display:grid;gap:10px;margin-top:10px}
     .pc-name{font-weight:800;font-size:19px;overflow-wrap:anywhere}
     .pill{background:var(--c,var(--off));color:#fff;border-radius:99px;padding:1px 10px;font-size:13px;font-weight:500;text-transform:capitalize}
     .sub{margin:0;color:var(--muted);font-size:14px}
@@ -388,15 +392,17 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
 
 <template id="tpl-pc">
   <article class="card pc">
-    <div class="pc-head"><span class="pc-name" data-f="hostname"></span><span class="pill" data-f="state"></span></div>
-    <p class="sub"><span data-f="model"></span> · <span data-f="chassis"></span> · <span data-f="os"></span></p>
-    <p class="sub"><span data-f="client"></span> · Signed in: <span data-f="user_name"></span> · Last check-in <span data-f="seen"></span></p>
+    <div class="pc-head"><span class="pc-name" data-f="hostname"></span><span class="pc-mini"></span><span class="pill" data-f="state"></span></div>
+    <p class="sub"><span data-f="model"></span> · Last check-in <span data-f="seen"></span></p>
+    <ul class="alerts"></ul>
+    <details class="pc-more"><summary>Show details</summary><div class="pc-body">
+    <p class="sub"><span data-f="chassis"></span> · <span data-f="os"></span></p>
+    <p class="sub"><span data-f="client"></span> · Signed in: <span data-f="user_name"></span></p>
     <div class="pc-score"><b class="score-n"></b><span class="score-of">/ 100 DEX score</span></div>
     <details class="score-d"><summary>Why this score</summary><div class="parts"></div><ul class="reasons"></ul></details>
     <div class="meter"><span>CPU in use</span><i><em data-m="cpu_pct"></em></i><b><span data-f="cpu_pct"></span>%</b></div>
     <div class="meter"><span>Memory in use</span><i><em data-m="mem_pct"></em></i><b><span data-f="mem_pct"></span>%</b></div>
     <div class="meter"><span>C: drive used</span><i><em data-m="c_used"></em></i><b><span data-f="c_free_pct"></span>% free</b></div>
-    <ul class="alerts"></ul>
     <details><summary>Hardware and security</summary><dl>
       <dt>Serial</dt><dd data-f="serial"></dd>
       <dt>Processor</dt><dd data-f="cpu"></dd>
@@ -425,6 +431,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       <input type="search" class="sw-q" placeholder="Filter this PC's apps" aria-label="Filter this PC's apps">
       <div class="scroll"><table class="stack"><thead><tr><th>App</th><th>Version</th><th>Status</th></tr></thead><tbody class="sw-rows"></tbody></table></div>
     </details>
+    </div></details>
   </article>
 </template>
 
@@ -545,6 +552,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
   }
   function goPc(host) {
     const card = document.getElementById('pc-' + host); if (!card) return;
+    const more = card.querySelector('.pc-more'); if (more) more.open = true;
     card.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
     card.setAttribute('tabindex', '-1'); card.focus({preventScroll: true});
   }
@@ -634,6 +642,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
         c_used: d.c_free_pct === null ? null : 100 - Number(d.c_free_pct)
       });
       for (const s of card.querySelectorAll('[data-f]')) s.textContent = show(v[s.dataset.f]);
+      card.querySelector('.pill').textContent = {red: 'Critical', amber: 'Important', green: 'Healthy', offline: 'Offline'}[d.state] || show(d.state);
       for (const m of card.querySelectorAll('[data-m]')) {
         const p = Number(v[m.dataset.m]); if (!Number.isFinite(p)) continue;
         const w = Math.max(0, Math.min(100, p)); m.style.width = w + '%'; m.className = w >= 90 ? 'crit' : w >= 80 ? 'hi' : '';
@@ -641,6 +650,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       const sc = (data.scores.current || []).find((x) => x.hostname === d.hostname);
       const scoreBox = card.querySelector('.pc-score');
       if (sc && sc.score !== null && sc.score !== undefined) {
+        const mini = card.querySelector('.pc-mini'); mini.replaceChildren(el('b', '', String(sc.score)), document.createTextNode(' DEX'));
         scoreBox.dataset.band = sc.score >= 80 ? 'good' : sc.score >= 60 ? 'fair' : 'poor';
         card.querySelector('.score-n').textContent = String(sc.score);
         const parts = card.querySelector('.parts');
@@ -658,7 +668,13 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
         card.querySelector('.score-d').hidden = true;
       }
       const ul = card.querySelector('.alerts');
-      const list = Array.isArray(d.alerts) ? d.alerts : [];
+      const list = (Array.isArray(d.alerts) ? d.alerts : []).slice();
+      const cr = (data.compliance || []).find((x) => x.hostname === d.hostname);
+      if (cr) for (const [kind, nm] of [['av', 'Antivirus'], ['patch', 'Windows updates']]) {
+        const k = cr[kind + '_status']; if (!k || k === 'green') continue;
+        const out = cr[kind + '_out_days'];
+        list.unshift({severity: k, message: `${nm}: ${COMP_LABEL[kind][k].toLowerCase()}` + (out !== null && out !== undefined ? (out < 1 ? ', out since today' : `, out ${out} day${out === 1 ? '' : 's'}`) : '')});
+      }
       if (!list.length) ul.append(el('li', 'none', 'No active alerts'));
       for (const a of list) ul.append(el('li', a.severity === 'red' ? 'red' : '', show(a.message)));
       const apps = data.devsw.filter((x) => x.hostname === d.hostname);
