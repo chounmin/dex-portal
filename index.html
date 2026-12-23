@@ -162,10 +162,9 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     .rsn{margin:4px 0 0;padding-left:16px;font-size:12px;color:var(--muted)}
     .comp table td{overflow-wrap:anywhere}.comp table td:first-child{overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
     </style>
-    <section id="compliance" class="card">
-      <details id="comp-details">
-      <summary><span class="sum-h">Compliance details</span> <span class="note" id="comp-sum" style="margin:0 0 0 6px"></span></summary>
-      <p class="note" style="margin-top:10px">Windows update and antivirus status for each PC, from its latest check-in. A PC turns amber as soon as it falls out of compliance, and red if it stays out too long. Tap a colour to list those PCs.</p>
+    <section id="compliance">
+      <h2 style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">Compliance <span id="comp-sum" style="display:inline-flex;flex-wrap:wrap;gap:6px"></span></h2>
+      <p class="note">Windows update and antivirus status for each PC, from its latest check-in. A PC turns amber as soon as it falls out of compliance, and red if it stays out too long. Tap a colour to list those PCs.</p>
       <div class="comp">
         <div class="card" id="comp-patch">
           <span class="sum-h">Patch compliance</span>
@@ -182,7 +181,6 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
           <div class="scroll"><table class="stack"><thead><tr><th>PC</th><th>Status</th><th>Antivirus</th><th>Definitions</th><th>Last scan</th></tr></thead><tbody id="av-rows"></tbody></table></div>
         </div>
       </div>
-      </details>
     </section>
     <style>
     .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
@@ -715,7 +713,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       const key = kind + '_status';
       const bad = ['red', 'amber'].map((k) => [k, rows.filter((r) => r[key] === k).length]).filter(([, n]) => n);
       const go = (f) => {
-        compState[kind].f = f; $('comp-details').open = true; renderCompliance();
+        compState[kind].f = f; renderCompliance();
         const card = $('comp-' + kind);
         card.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
         card.setAttribute('tabindex', '-1'); card.focus({preventScroll: true});
@@ -738,8 +736,14 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     const hosts = new Set(data.devices.filter((d) => !c || d.client === c).map((d) => d.hostname));
     const rows = (data.compliance || []).filter((r) => hosts.has(r.hostname));
     renderCompAlerts(rows);
-    const nOk = (k) => rows.filter((r) => r[k + '_status'] === 'green').length;
-    $('comp-sum').textContent = rows.length ? `Windows updates ${nOk('patch')} of ${rows.length} compliant · antivirus ${nOk('av')} of ${rows.length}` : '';
+    const sum = $('comp-sum'); sum.replaceChildren();
+    if (rows.length) {
+      const cnt = (k) => ['patch', 'av'].reduce((a, kind) => a + rows.filter((r) => r[kind + '_status'] === k).length, 0);
+      const red = cnt('red'), amber = cnt('amber');
+      if (red) sum.append(el('span', 'st red', `${red} overdue`));
+      if (amber) sum.append(el('span', 'st amber', `${amber} not compliant`));
+      if (!red && !amber) sum.append(el('span', 'st green', 'All compliant'));
+    }
     if (rows[0]) for (const sp of document.querySelectorAll('.red-after')) sp.textContent = String(rows[0][sp.dataset.k + '_red_after'] ?? sp.textContent);
     for (const kind of ['patch', 'av']) {
       const key = kind + '_status';
