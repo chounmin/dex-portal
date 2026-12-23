@@ -110,10 +110,20 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:6px 12px;min-height:40px;font-size:14px;cursor:pointer}
     .chip:has(input:checked){border-color:var(--teal);background:var(--teal);color:#fff}
     .chip input{accent-color:var(--teal);margin:0}
+    .igroup{background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--warn);border-radius:10px}
+    .igroup[data-sev=red]{border-left-color:var(--bad)}
+    .igroup>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:14px 16px;cursor:pointer;min-height:44px;list-style-position:outside}
+    .igroup>summary::marker{color:var(--muted)}
+    .ig-title{font-weight:800;font-size:16px}
+    .ig-pcs{font-size:13px;font-weight:500;border:1px solid var(--line);border-radius:99px;padding:0 9px}
+    .ig-meta{font-size:13px;color:var(--muted);flex-basis:100%}
+    .ig-body{display:flex;flex-direction:column;gap:8px;padding:0 12px 12px}
+    .ig-body .issue{border-left-width:4px;background:var(--bg)}
+    .ig-all{display:flex;justify-content:flex-end}
     </style>
     <section id="issues">
-      <h2>Open issues</h2>
-      <p class="note">Problems that need someone now. Press I'm on it when you start. Once the problem is fixed on the PC, the agent's next check closes it by itself; crashes close after 3 days with no repeat. Fix history and times go in the monthly report.</p>
+      <h2>Open issues <span class="note" id="iss-count" style="font-weight:400;font-size:15px"></span></h2>
+      <p class="note">Problems that need someone now, grouped by problem. Open a group to see the PCs. Press I'm on it when you start. Once the problem is fixed on the PC, the agent's next check closes it by itself; crashes close after 3 days with no repeat. Fix history and times go in the monthly report.</p>
       <div class="iss" id="iss-list"></div>
       <p class="note" id="iss-msg" role="status" style="margin-top:8px"></p>
     </section>
@@ -788,35 +798,76 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     r.type = 'radio'; r.name = 'cause'; r.value = c; l.append(r, document.createTextNode(c)); return l;
   }));
 
+  function issueCard(i, now) {
+    const card = el('article', 'card issue'); card.dataset.sev = i.severity || 'amber';
+    const main = el('div'); const h = el('h3');
+    const st = i.status === 'open' ? ['new', i.reopened ? 'Came back' : 'New'] : i.status === 'in_progress' ? ['prog', 'Being fixed'] : ['watch', 'Fixed, watching'];
+    h.append(el('span', 'st ' + st[0], st[1]), el('span', '', i.hostname));
+    const bits = [];
+    if (i.kind === 'event' && i.occurrences > 1) bits.push(i.occurrences + ' times');
+    if (i.kind !== 'event' && i.detail && i.detail !== i.title) bits.push(i.detail);
+    main.append(h);
+    if (bits.length) main.append(el('p', 'meta', bits.join(' · ')));
+    let when = 'First seen ' + fmtTime(i.detected_at);
+    if (i.status === 'open') when += ' · waiting ' + dur((now - new Date(i.detected_at)) / 60000);
+    else if (i.status === 'in_progress') when += ' · ' + who(i.ack_by) + ' on it since ' + fmtTime(i.ack_at);
+    if (i.status !== 'watching') when += i.kind === 'event'
+      ? ' · closes ' + fmtTime(+new Date(i.last_seen_at) + 3 * 86400e3) + " if it doesn't happen again"
+      : ' · closes when the agent sees it fixed';
+    else {
+      const until = Math.max(+new Date(i.fixed_at), +new Date(i.last_seen_at)) + 3 * 86400e3;
+      when += ' · fixed ' + fmtTime(i.fixed_at) + ' · closes ' + fmtTime(until) + " if it doesn't happen again";
+    }
+    main.append(el('p', 'when', when));
+    const acts = el('div', 'acts');
+    if (i.status === 'open') { const b = el('button', 'btn primary', "I'm on it"); b.addEventListener('click', () => ackIssue(i, b)); acts.append(b); }
+    card.append(main, acts);
+    return card;
+  }
+
+  const openGroups = new Set();
   function renderIssues() {
     const c = $('client').value;
     const list = (data.issues || []).filter((i) => !c || i.client === c);
     const box = $('iss-list'); box.replaceChildren();
+    $('iss-count').textContent = list.length ? `${list.length} on ${new Set(list.map((i) => i.hostname)).size} PC${new Set(list.map((i) => i.hostname)).size > 1 ? 's' : ''}` : '';
     if (!list.length) { box.append(el('p', 'empty', 'No open issues. Everything the agents check is fine right now.')); return; }
     const now = Date.now();
-    for (const i of list) {
-      const card = el('article', 'card issue'); card.dataset.sev = i.severity || 'amber';
-      const main = el('div'); const h = el('h3');
-      const st = i.status === 'open' ? ['new', i.reopened ? 'Came back' : 'New'] : i.status === 'in_progress' ? ['prog', 'Being fixed'] : ['watch', 'Fixed, watching'];
-      h.append(el('span', 'st ' + st[0], st[1]), el('span', '', i.title));
-      const bits = [i.hostname];
-      if (i.kind === 'event' && i.occurrences > 1) bits.push(i.occurrences + ' times');
-      if (i.kind !== 'event' && i.detail && i.detail !== i.title) bits.push(i.detail);
-      main.append(h, el('p', 'meta', bits.join(' · ')));
-      let when = 'First seen ' + fmtTime(i.detected_at);
-      if (i.status === 'open') when += ' · waiting ' + dur((now - new Date(i.detected_at)) / 60000);
-      else if (i.status === 'in_progress') when += ' · ' + who(i.ack_by) + ' on it since ' + fmtTime(i.ack_at);
-      if (i.status !== 'watching') when += i.kind === 'event'
-        ? ' · closes ' + fmtTime(+new Date(i.last_seen_at) + 3 * 86400e3) + ' if it doesn\'t happen again'
-        : ' · closes when the agent sees it fixed';
-      else {
-        const until = Math.max(+new Date(i.fixed_at), +new Date(i.last_seen_at)) + 3 * 86400e3;
-        when += ' · fixed ' + fmtTime(i.fixed_at) + (i.kind === 'event' ? ' · closes ' + fmtTime(until) + " if it doesn't happen again" : ' · closes when the agent sees it cleared');
+    const groups = new Map();
+    for (const i of list) { if (!groups.has(i.key)) groups.set(i.key, []); groups.get(i.key).push(i); }
+    const sorted = [...groups.entries()].sort((a, b) =>
+      (b[1].some((i) => i.severity === 'red') - a[1].some((i) => i.severity === 'red')) || (b[1].length - a[1].length) ||
+      (Math.min(...a[1].map((i) => +new Date(i.detected_at))) - Math.min(...b[1].map((i) => +new Date(i.detected_at)))));
+    for (const [key, items] of sorted) {
+      const g = el('details', 'igroup'); g.dataset.sev = items.some((i) => i.severity === 'red') ? 'red' : 'amber';
+      if (openGroups.has(key)) g.open = true;
+      g.addEventListener('toggle', () => { if (g.open) openGroups.add(key); else openGroups.delete(key); });
+      const sum = el('summary');
+      const pcs = new Set(items.map((i) => i.hostname)).size;
+      const title = items[0].kind === 'event' ? items[0].title : items[0].title.replace(/\s*[:(]?\s*\d+(\.\d+)?% free.*$/, '');
+      const counts = {open: 0, in_progress: 0, watching: 0};
+      for (const i of items) counts[i.status] = (counts[i.status] || 0) + 1;
+      const parts = [];
+      if (counts.open) parts.push(`${counts.open} new`);
+      if (counts.in_progress) parts.push(`${counts.in_progress} being fixed`);
+      if (counts.watching) parts.push(`${counts.watching} fixed, watching`);
+      const oldest = Math.min(...items.map((i) => +new Date(i.detected_at)));
+      sum.append(el('span', 'ig-title', title), el('span', 'ig-pcs', `${pcs} PC${pcs > 1 ? 's' : ''}`),
+        el('span', 'ig-meta', parts.join(' · ') + ' · since ' + fmtTime(oldest)));
+      g.append(sum);
+      const body = el('div', 'ig-body');
+      const opens = items.filter((i) => i.status === 'open');
+      if (opens.length > 1) {
+        const all = el('button', 'btn', `I'm on it for all ${opens.length}`);
+        all.addEventListener('click', async () => {
+          all.disabled = true; $('iss-msg').textContent = '';
+          try { for (const i of opens) data.issues = await rpc('portal_issue_ack', {p_id: i.id}); renderIssues(); $('iss-msg').textContent = `Saved: you are on all ${opens.length} for ${title}.`; }
+          catch (e) { $('iss-msg').textContent = 'Could not save: ' + e.message; all.disabled = false; }
+        });
+        const row = el('div', 'ig-all'); row.append(all); body.append(row);
       }
-      main.append(el('p', 'when', when));
-      const acts = el('div', 'acts');
-      if (i.status === 'open') { const b = el('button', 'btn primary', "I'm on it"); b.addEventListener('click', () => ackIssue(i, b)); acts.append(b); }
-      card.append(main, acts); box.append(card);
+      for (const i of items.sort((a, b) => +new Date(a.detected_at) - +new Date(b.detected_at))) body.append(issueCard(i, now));
+      g.append(body); box.append(g);
     }
   }
 
