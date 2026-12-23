@@ -107,6 +107,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     .dr-why button:hover .lk{text-decoration:underline}
     .dr-why .lk{color:var(--teal)}
     @media (max-width:640px){.dr-row{grid-template-columns:1fr}}
+    .dr-g{margin-top:10px;padding:12px 16px}.dr-g>summary .sum-h{font-size:17px}.dr-g .dr-row:first-of-type{border-top:1px solid var(--line)}
     </style>
     <div class="card" id="kpi-drill" hidden aria-live="polite"></div>
     <style>
@@ -560,31 +561,60 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     const list = lastDevs.filter((d) => d.state === state);
     const title = {red: 'Red: act now', amber: 'Amber: watch', offline: 'Offline over 30 minutes', green: 'Green: healthy'}[state];
     box.replaceChildren(el('h3', '', `${title} · ${list.length} PC${list.length === 1 ? '' : 's'}`));
-    box.append(el('p', 'note', state === 'green' ? 'These PCs have no alerts and are compliant on Windows updates and antivirus.'
-      : state === 'offline' ? 'These PCs have not checked in for over 30 minutes. They may be switched off or off the network.'
-      : 'Why each PC is in this colour. Tap a compliance reason to open its details.'));
     if (!list.length) { box.append(el('p', 'empty', 'None right now.')); box.hidden = false; return; }
-    const name = {patch: 'Windows updates', av: 'Antivirus'};
-    for (const d of list) {
-      const row = el('div', 'dr-row');
-      const who = el('div'); who.append(el('b', '', d.hostname)); if (d.client) who.append(el('div', 'why', d.client));
-      const why = el('div', 'dr-why');
-      const r = compBy.get(d.hostname);
-      if (r && state !== 'offline') for (const kind of ['patch', 'av']) {
-        const k = r[kind + '_status']; if (!k || k === 'green') continue;
-        const out = r[kind + '_out_days'];
-        const b = el('button'); b.type = 'button';
-        b.append(el('span', 'st ' + k, COMP_LABEL[kind][k]), el('span', 'lk', name[kind] + (out !== null && out !== undefined ? ` · out ${out < 1 ? 'since today' : out + ' day' + (out === 1 ? '' : 's')}` : '')));
-        b.addEventListener('click', () => goComp(kind, k)); why.append(b);
+    const viewBtn = (host) => { const b = el('button', 'btn', 'View PC'); b.type = 'button'; b.addEventListener('click', () => goPc(host)); return b; };
+
+    if (state === 'offline' || state === 'green') {
+      box.append(el('p', 'note', state === 'green' ? 'No alerts, and compliant on Windows updates and antivirus.' : 'Not checked in for over 30 minutes. They may be switched off or off the network.'));
+      for (const d of list) {
+        const row = el('div', 'dr-row'); const who = el('div'); who.append(el('b', '', d.hostname)); if (d.client) who.append(el('div', 'why', d.client));
+        row.append(who, el('div', 'dr-why', state === 'offline' ? 'Last seen ' + (d.mins_since_seen === null ? '—' : ago(d.mins_since_seen)) : 'No issues'), viewBtn(d.hostname));
+        box.append(row);
       }
-      for (const a of (d.alerts || [])) {
-        if (state === 'offline') break;
-        const sp = el('span', 'r'); sp.append(el('span', 'st ' + (a.severity || 'amber'), a.severity === 'red' ? 'Red' : 'Amber'), document.createTextNode(a.message)); why.append(sp);
+      box.hidden = false; return;
+    }
+
+    box.append(el('p', 'note', 'Grouped by what is wrong, most severe first: overdue before not compliant, then the longest out of compliance.'));
+    const name = {patch: 'Patch compliance', av: 'Antivirus compliance'};
+    for (const kind of ['patch', 'av']) {
+      const key = kind + '_status';
+      const items = list.map((d) => ({d, r: compBy.get(d.hostname)})).filter((x) => x.r && x.r[key] && x.r[key] !== 'green')
+        .sort((a, b) => (RANK[b.r[key]] - RANK[a.r[key]]) ||
+          (((b.r[kind + '_out_days'] ?? 0) / (b.r[kind + '_red_after'] || 1)) - ((a.r[kind + '_out_days'] ?? 0) / (a.r[kind + '_red_after'] || 1))) ||
+          String(a.d.hostname).localeCompare(String(b.d.hostname)));
+      if (!items.length) continue;
+      const g = el('details', 'compg dr-g'); g.open = true;
+      const sum = el('summary'); sum.append(el('span', 'sum-h', name[kind]), el('span', 'note', `${items.length} PC${items.length === 1 ? '' : 's'}`));
+      const open = el('button', 'btn', 'Open in compliance'); open.type = 'button'; open.style.marginLeft = 'auto';
+      open.addEventListener('click', (e) => { e.preventDefault(); goComp(kind, 'attn'); });
+      sum.append(open); g.append(sum);
+      for (const {d, r} of items) {
+        const k = r[key], out = r[kind + '_out_days'], ra = r[kind + '_red_after'];
+        const row = el('div', 'dr-row');
+        const who = el('div'); who.append(el('b', '', d.hostname)); if (d.client) who.append(el('div', 'why', d.client));
+        const why = el('div', 'dr-why');
+        const top = el('span', 'r'); top.append(el('span', 'st ' + k, COMP_LABEL[kind][k]),
+          document.createTextNode(out === null || out === undefined ? '' : (out < 1 ? 'Out since today' : `Out ${out} day${out === 1 ? '' : 's'}`) + (k === 'amber' && ra ? ` · red after ${ra}` : '')));
+        why.append(top);
+        const rs = r[kind + '_reasons'] || [];
+        if (rs.length) { const ul = el('ul', 'rsn'); for (const t of rs.slice(0, 3)) ul.append(el('li', '', t)); why.append(ul); }
+        row.append(who, why, viewBtn(d.hostname)); g.append(row);
       }
-      if (state === 'offline') why.append(el('span', 'r', 'Last seen ' + (d.mins_since_seen === null ? '—' : ago(d.mins_since_seen))));
-      if (!why.children.length) why.append(el('span', 'r', state === 'green' ? 'No issues' : 'See the PC card for details'));
-      const open = el('button', 'btn', 'View PC'); open.type = 'button'; open.addEventListener('click', () => goPc(d.hostname));
-      row.append(who, why, open); box.append(row);
+      box.append(g);
+    }
+    const others = list.map((d) => ({d, a: (d.alerts || [])})).filter((x) => x.a.length)
+      .sort((a, b) => (b.a.some((x) => x.severity === 'red') - a.a.some((x) => x.severity === 'red')) || String(a.d.hostname).localeCompare(String(b.d.hostname)));
+    if (others.length) {
+      const g = el('details', 'compg dr-g'); g.open = true;
+      const sum = el('summary'); sum.append(el('span', 'sum-h', 'Other alerts'), el('span', 'note', `${others.length} PC${others.length === 1 ? '' : 's'}`)); g.append(sum);
+      for (const {d, a} of others) {
+        const row = el('div', 'dr-row');
+        const who = el('div'); who.append(el('b', '', d.hostname)); if (d.client) who.append(el('div', 'why', d.client));
+        const why = el('div', 'dr-why');
+        for (const x of a.slice().sort((p, q) => (q.severity === 'red') - (p.severity === 'red'))) { const sp = el('span', 'r'); sp.append(el('span', 'st ' + (x.severity || 'amber'), x.severity === 'red' ? 'Red' : 'Amber'), document.createTextNode(x.message)); why.append(sp); }
+        row.append(who, why, viewBtn(d.hostname)); g.append(row);
+      }
+      box.append(g);
     }
     box.hidden = false;
   }
