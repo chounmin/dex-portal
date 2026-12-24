@@ -195,7 +195,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     .rsn{margin:4px 0 0;padding-left:16px;font-size:12px;color:var(--muted)}
     .comp table td{overflow-wrap:anywhere}.comp table td:first-child{overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
     </style>
-    <section id="compliance">
+    <section id="compliance" style="margin-top:36px">
       <h2>Compliance</h2>
       <p class="note">Windows update and antivirus status for each PC, from its latest check-in. A PC turns amber as soon as it falls out of compliance, and red if it stays out too long. Open a group to see each PC; tap a colour to list just those.</p>
       <div class="comp">
@@ -235,11 +235,12 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;font-size:14px;margin:8px 0 0}
     dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
     </style>
-    <section class="card" id="endpoints">
-      <details id="ep-details" class="compg">
-        <summary><span class="sum-h">Endpoints</span><span class="note" id="ep-count"></span><span class="cg-mark" id="ep-mark"></span></summary>
-        <p class="note" style="margin-top:10px">Worst first. An endpoint turns grey when it hasn't checked in for 30 minutes. Tap Show details for its score, usage, hardware and software.</p>
-        <div class="cards" id="cards"></div>
+    <section id="endpoints" style="margin-top:36px">
+      <h2>Endpoints</h2>
+      <p class="note">Every PC the agent watches, worst first. An endpoint turns grey when it hasn't checked in for 30 minutes. Open the list, then tap Show details on a PC for its score, usage, hardware and software.</p>
+      <details id="ep-details" class="card compg">
+        <summary><span class="sum-h" style="font-size:17px">All endpoints</span><span class="note" id="ep-count"></span><span class="cg-mark" id="ep-mark"></span></summary>
+        <div class="cards" id="cards" style="margin-top:12px"></div>
       </details>
     </section>
 
