@@ -1613,7 +1613,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     }
     main.append(el('p', 'when', when));
     const acts = el('div', 'acts');
-    if (i.status === 'open') { const b = el('button', 'btn primary', "I'm on it"); b.addEventListener('click', () => ackIssue(i, b)); acts.append(b); }
+    if (i.status === 'open' && ME && ME.admin) { const b = el('button', 'btn primary', "I'm on it"); b.addEventListener('click', () => ackIssue(i, b)); acts.append(b); }
     card.append(main, acts);
     return card;
   }
@@ -1716,7 +1716,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       g.append(sum);
       const body = el('div', 'ig-body');
       const opens = items.filter((i) => i.status === 'open');
-      if (opens.length > 1) {
+      if (opens.length > 1 && ME && ME.admin) {
         const all = el('button', 'btn', `I'm on it for all ${opens.length}`);
         all.addEventListener('click', async () => {
           all.disabled = true; $('iss-msg').textContent = '';
