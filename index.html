@@ -312,6 +312,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       <p class="note">Every PC the agent watches, worst first. An endpoint turns grey when it hasn't checked in for 30 minutes. Open the list, then tap Show details on a PC for its score, usage, hardware and software.</p>
       <details id="ep-details" class="card compg">
         <summary><span class="sum-h" style="font-size:17px">All endpoints</span><span class="note" id="ep-count"></span><span class="cg-mark" id="ep-mark"></span></summary>
+        <div class="epf" id="ep-filter" hidden></div>
         <div class="cards" id="cards" style="margin-top:12px"></div>
       </details>
     </section>
@@ -344,6 +345,10 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     .compg>summary::before{content:"";width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);margin-right:4px}
     .compg[open]>summary::before{transform:rotate(45deg)}
     .compg>summary .comp-pct{font-size:32px}
+    button.st{cursor:pointer;font:inherit;font-size:13px;border:1px solid transparent}
+    button.st:hover{filter:brightness(1.08);text-decoration:underline}
+    button.st[aria-pressed=true]{outline:2px solid currentColor;outline-offset:1px}
+    .epf{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px;font-size:14px;color:var(--muted)}
     .compg>summary .note{margin:0}
     .cg-mark{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:auto}
     .crow-btn{display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:6px 0;min-height:40px;font:inherit;font-weight:500;color:var(--ink);cursor:pointer;text-align:left}
@@ -677,11 +682,23 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     statusText = !devs.length ? 'No endpoints have checked in yet' : `${devs.length} endpoint${devs.length === 1 ? '' : 's'} monitored · ` + (attn ? `${attn} need${attn === 1 ? 's' : ''} attention` : 'all healthy');
     if (!$('report-view').hidden) statusText = 'Monthly report';
     $('updated').textContent = statusText + (lastUpdated ? ' · ' + lastUpdated : '');
-    renderCards(devs);
+    if (epFilter && !devs.some((d) => d.state === epFilter)) epFilter = null;
+    renderCards(epFilter ? devs.filter((d) => d.state === epFilter) : devs);
+    const ef = $('ep-filter'); ef.replaceChildren(); ef.hidden = !epFilter;
+    if (epFilter) {
+      const n = devs.filter((d) => d.state === epFilter).length, lbl = {red: 'critical', amber: 'important', offline: 'offline', green: 'healthy'}[epFilter];
+      const all = el('button', 'btn', `Show all ${devs.length}`); all.type = 'button';
+      all.addEventListener('click', () => { epFilter = null; render(); });
+      ef.append(el('span', '', `Showing the ${n} ${lbl} endpoint${n === 1 ? '' : 's'}.`), all);
+    }
     $('ep-count').textContent = `${devs.length} endpoint${devs.length === 1 ? '' : 's'}`;
     const epm = $('ep-mark'); epm.replaceChildren();
     for (const [k, cls, lbl] of [['red', 'red', 'critical'], ['amber', 'amber', 'important'], ['offline', '', 'offline'], ['green', 'green', 'healthy']]) {
-      const n = devs.filter((d) => d.state === k).length; if (n) epm.append(el('span', 'st ' + cls, `${n} ${lbl}`));
+      const n = devs.filter((d) => d.state === k).length; if (!n) continue;
+      const b = el('button', 'st ' + cls, `${n} ${lbl}`); b.type = 'button'; b.setAttribute('aria-pressed', String(epFilter === k));
+      b.title = epFilter === k ? 'Show all endpoints' : `Show only the ${lbl} endpoints`;
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); epFilter = epFilter === k ? null : k; $('ep-details').open = true; render(); });
+      epm.append(b);
     }
     const hosts = new Set(devs.map((d) => d.hostname));
     renderStability();
@@ -774,7 +791,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     card.setAttribute('tabindex', '-1'); card.focus({preventScroll: true}); });
   }
   function goPc(host) {
-    $('ep-details').open = true;
+    epFilter = null; $('ep-details').open = true;
     go('endpoints', () => {
       const card = document.getElementById('pc-' + host); if (!card) return;
       const more = card.querySelector('.pc-more'); if (more) more.open = true;
@@ -786,7 +803,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
   for (const b of document.querySelectorAll('.kbtn')) b.addEventListener('click', () => {
     const st = b.dataset.state;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-    if (st === 'offline') { $('ep-details').open = true; go('endpoints'); return; }
+    if (st === 'offline') { epFilter = 'offline'; $('ep-details').open = true; go('endpoints'); return; }
     const hosts = new Set(lastDevs.filter((d) => d.state === st).map((d) => d.hostname));
     const rows = (data.compliance || []).filter((r) => hosts.has(r.hostname));
     let any = false;
@@ -1425,7 +1442,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
   }
 
   const openGroups = new Set();
-  let ME = null, statusText = '', lastUpdated = '';
+  let ME = null, statusText = '', lastUpdated = '', epFilter = null;
   // The client's name heads the page (tenants.display_name, falls back to the client's name); Pulse branding stays in the side menu.
   function renderBrand() {
     const brands = (ME && ME.brands) || [];
