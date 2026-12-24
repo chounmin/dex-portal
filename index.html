@@ -22,7 +22,7 @@ button,input,select{font:inherit}
 .invbox{margin-top:8px;padding:10px;border:1px solid var(--line,#d0d7e2);border-radius:8px;display:grid;gap:6px}
 .invrow{display:flex;gap:6px}.invrow input{flex:1;min-width:0;font:12px ui-monospace,monospace;padding:6px}
 .or{display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--muted,#64748b);font-size:13px}.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line,#d0d7e2)}
-.emailform{display:grid;gap:6px}.emailform .invrow input{font:inherit;padding:8px 10px;border:1px solid var(--line,#d0d7e2);border-radius:8px}
+.emailform{display:grid;gap:6px}.emailform input{font:inherit;padding:8px 10px;border:1px solid var(--line,#d0d7e2);border-radius:8px;background:var(--card,#fff);color:inherit}
 .invite-ok{margin:10px 16px;padding:10px 12px;border-radius:8px;background:#e7f6ec;color:#14532d;border:1px solid #9bd3ad}
 .wrap{max-width:1240px;margin:0 auto;padding:0 20px}
 .band{background:var(--band);color:#fff;padding:16px 0 26px;border-bottom:1px solid #1e2d44}
@@ -119,10 +119,33 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       <p><button class="btn primary" id="google">Continue with Google</button></p>
       <div class="or"><span>or</span></div>
       <form id="emailform" class="emailform">
-        <label for="email-in" class="note">Not on Google? Get a one-time sign-in link by email.</label>
-        <div class="invrow"><input id="email-in" type="email" autocomplete="email" placeholder="you@company.com" required><button class="btn" type="submit">Email me a link</button></div>
+        <label for="email-in" class="note">Not on Google? Sign in with your email and password.</label>
+        <input id="email-in" type="email" autocomplete="username" placeholder="you@company.com" required>
+        <input id="pw-in" type="password" autocomplete="current-password" placeholder="Password">
+        <div class="setrow" style="margin:0;gap:8px;flex-wrap:wrap"><button class="btn" type="submit" id="pw-go">Sign in</button><button class="linkbtn" type="button" id="link-go">First time, or forgot your password? Email me a link</button></div>
       </form>
       <p class="note" id="signin-msg" role="status"></p>
+    </div>
+  </div>
+</main>
+
+<!-- Signed in by email link, password not set yet -->
+<main id="setpw" hidden>
+  <div class="band"><div class="wrap">
+    <div class="brand"><svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#2f6bff"></rect><path d="M46.6 46.6 A20.6 20.6 0 1 1 52.6 32" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="5" stroke-linecap="round"></path><path d="M32 11.4 A20.6 20.6 0 0 1 52.6 32" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"></path><path d="M17 33h7l3.5-8 6 15 3.5-7h10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path></svg><span class="bname">Pulse<small>Digital Experience</small></span></div>
+    <h1>Set your password</h1>
+    <p class="lede">Next time, sign in with <span class="me"></span> and this password. No email link needed.</p>
+  </div></div>
+  <div class="wrap" style="padding-top:28px">
+    <div class="card" style="max-width:440px">
+      <form id="pwform" class="emailform">
+        <label class="note" for="pw1">New password, at least 10 characters</label>
+        <input id="pw1" type="password" autocomplete="new-password" minlength="10" required>
+        <label class="note" for="pw2">Type it again</label>
+        <input id="pw2" type="password" autocomplete="new-password" minlength="10" required>
+        <div class="setrow" style="margin:0"><button class="btn primary" type="submit">Save password</button></div>
+      </form>
+      <p class="note" id="pw-msg" role="status"></p>
     </div>
   </div>
 </main>
@@ -712,7 +735,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
   const $ = (id) => document.getElementById(id);
   const show = (v) => (v === null || v === undefined || v === '' ? '—' : String(v));
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  const screens = (name) => { for (const id of ['signin', 'noaccess', 'app']) $(id).hidden = id !== name; };
+  const screens = (name) => { for (const id of ['signin', 'setpw', 'noaccess', 'app']) $(id).hidden = id !== name; };
   const ago = (m) => m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
   const fmtTime = (iso) => new Date(iso).toLocaleString(undefined, {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'});
   // Line colours avoid the red/amber/green used for status.
@@ -728,13 +751,35 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
   });
   $('emailform').addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const em = $('email-in').value.trim().toLowerCase(), btn = ev.target.querySelector('button');
-    if (!em) return;
-    btn.disabled = true; $('signin-msg').textContent = 'Sending…';
-    const {error} = await sb.auth.signInWithOtp({email: em, options: {emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true}});
+    const em = $('email-in').value.trim().toLowerCase(), pw = $('pw-in').value, btn = $('pw-go');
+    if (!pw) { $('signin-msg').textContent = 'Type your password, or use the email link if this is your first time.'; $('pw-in').focus(); return; }
+    btn.disabled = true; $('signin-msg').textContent = 'Signing in…';
+    const {error} = await sb.auth.signInWithPassword({email: em, password: pw});
     btn.disabled = false;
+    if (error) $('signin-msg').textContent = /invalid/i.test(error.message) ? 'Email or password is wrong. First time here, or forgot it? Use the email link below.' : 'Sign-in failed: ' + error.message;
+  });
+  $('link-go').addEventListener('click', async () => {
+    const em = $('email-in').value.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { $('signin-msg').textContent = 'Type your work email first.'; $('email-in').focus(); return; }
+    $('link-go').disabled = true; $('signin-msg').textContent = 'Sending…';
+    try { localStorage.setItem('pulse-setpw', String(Date.now())); } catch (e) {}
+    const {error} = await sb.auth.signInWithOtp({email: em, options: {emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true}});
+    $('link-go').disabled = false;
     $('signin-msg').textContent = error ? (/rate|seconds/i.test(error.message) ? 'Too many sign-in emails just now. Wait a few minutes and try again.' : 'Could not send the link: ' + error.message)
-      : `Check ${em} for a sign-in link from Pulse. Open it on this device. It works once and expires in an hour.`;
+      : `Check ${em} for a sign-in link from Pulse. Open it on this device; you'll then set your password. The link works once and expires in an hour.`;
+  });
+  $('pwform').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const a = $('pw1').value, b = $('pw2').value, btn = ev.target.querySelector('button');
+    if (a.length < 10) { $('pw-msg').textContent = 'Use at least 10 characters.'; return; }
+    if (a !== b) { $('pw-msg').textContent = "The two passwords don't match."; return; }
+    btn.disabled = true; $('pw-msg').textContent = 'Saving…';
+    const {error} = await sb.auth.updateUser({password: a, data: {pw_set: true}});
+    btn.disabled = false;
+    if (error) { $('pw-msg').textContent = /same|different/i.test(error.message) ? 'Pick a password different from your old one.' : /weak|pwned|leak/i.test(error.message) ? 'That password is too easy to guess. Try a longer one.' : 'Could not save: ' + error.message; return; }
+    try { localStorage.removeItem('pulse-setpw'); } catch (e) {}
+    $('pw1').value = $('pw2').value = ''; $('pw-msg').textContent = '';
+    start();
   });
   for (const b of document.querySelectorAll('.signout')) b.addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
   $('refresh').addEventListener('click', () => load());
@@ -767,6 +812,9 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     let me;
     try { me = await rpc('portal_me'); ME = me; for (const x of document.querySelectorAll('.admin-only')) x.hidden = !me.admin; if (!me.admin && !savedTheme()) applyTheme('light'); } catch (e) { screens('noaccess'); return; }
     if (!me.clients || !me.clients.length) { screens('noaccess'); return; }
+    const u = session.user || {}, viaEmail = (u.app_metadata || {}).provider === 'email';
+    let askPw = false; try { askPw = Date.now() - Number(localStorage.getItem('pulse-setpw') || 0) < 3600e3; } catch (e) {}
+    if (viaEmail && (askPw || !(u.user_metadata || {}).pw_set)) { screens('setpw'); setTimeout(() => $('pw1').focus(), 50); return; }
     const sel = $('client');
     const dn = (c) => ((me.brands || []).find((b) => b.name === c) || {}).display_name || c;
     sel.replaceChildren(new Option(me.clients.length > 1 ? 'All companies' : dn(me.clients[0]), ''), ...(me.clients.length > 1 ? me.clients.map((c) => new Option(dn(c), c)) : []));
