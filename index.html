@@ -9,11 +9,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;
+:root{color-scheme:light dark;--brand:#2f6bff;
   --bg:light-dark(#f4f6f9,#0b1220);--band:#0f1c2e;--panel:light-dark(#fff,#121b2b);
   --ink:light-dark(#0f172a,#e6ebf2);--muted:light-dark(#5b6678,#98a3b3);--line:light-dark(#e2e7ee,#243044);
   --teal:light-dark(#1d4ed8,#7aa2ff);--ok:light-dark(#15803d,#4ade80);--warn:light-dark(#b45309,#fbbf24);--bad:light-dark(#b91c1c,#f87171);--off:light-dark(#64748b,#8b97a8);
   --on:light-dark(#fff,#0b1220);--shadow:0 1px 2px rgba(15,23,42,.06),0 1px 3px rgba(15,23,42,.04)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01"}
 button,input,select{font:inherit}
@@ -42,6 +43,10 @@ section{margin:32px 0}
 h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{color:var(--muted);font-size:13px;margin:0 0 14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow)}
 .empty{color:var(--muted);margin:0}
+.kunit{font-size:15px;font-weight:500;color:var(--muted);margin-left:4px}
+.dup-h{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#dash>section:not([hidden]):first-of-type,#dash section{margin-top:24px}
+.iss-count{margin:0 0 6px;font-weight:600;color:var(--ink)}.iss-count:empty{display:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #app:not([hidden]){display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
 .side{position:sticky;top:0;height:100vh;background:#0f1c2e;color:#c3cddb;display:flex;flex-direction:column;gap:22px;padding:18px 12px;border-right:1px solid #1e2d44}
@@ -50,7 +55,13 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
 .snav{display:flex;flex-direction:column;gap:2px}
 .snav a,.snav button{display:flex;align-items:center;gap:10px;padding:9px 10px;min-height:40px;border-radius:8px;color:#c3cddb;text-decoration:none;font:inherit;font-size:14px;font-weight:500;background:none;border:0;cursor:pointer;text-align:left;width:100%}
 .snav a:hover,.snav button:hover{background:rgba(255,255,255,.06);color:#fff}
-.snav a.on{background:rgba(47,107,255,.2);color:#fff}
+.snav a.on{background:var(--brand);color:#fff;box-shadow:0 1px 6px rgba(47,107,255,.35)}
+.snav a.on .cnt{background:#fff;color:var(--brand)}
+.theme-btn{display:inline-flex;align-items:center;gap:8px;margin-top:8px;padding:6px 10px;border:1px solid rgba(255,255,255,.18);border-radius:8px;background:none;color:#c3cddb;font:inherit;font-size:12px;cursor:pointer;align-self:flex-start}
+.theme-btn:hover{color:#fff;border-color:rgba(255,255,255,.35)}
+.side-foot .signout{margin-top:6px;align-self:flex-start;background:none;border:1px solid rgba(255,255,255,.18);color:#c3cddb;min-height:34px;padding:4px 12px;font-size:13px}
+.side-foot .signout:hover{color:#fff;border-color:rgba(255,255,255,.35)}
+.side-foot .foot-row{display:flex;gap:8px;flex-wrap:wrap}
 .sgrp{display:block;margin:14px 10px 4px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#7f8ba0}
 .snav a:focus-visible,.snav button:focus-visible{outline:2px solid #7aa2ff;outline-offset:1px}
 .cnt{margin-left:auto;background:#e5484d;color:#fff;border-radius:99px;font-size:11px;font-weight:600;padding:0 7px;line-height:18px}
@@ -138,7 +149,8 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     <span class="sgrp">Reports</span>
     <button type="button" id="navReport" aria-label="Monthly report" title="Monthly report"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.8h5.5L12 4.3v9.9H4z"></path><path d="M6 8h4M6 10.5h4M6 5.5h2"></path></svg><span>Monthly report</span></button>
   </nav>
-  <div class="side-foot"><span class="side-lbl">Signed in as</span><span class="me"></span></div>
+  <div class="side-foot"><span class="side-lbl">Signed in as</span><span class="me"></span>
+    <div class="foot-row"><button type="button" class="btn signout">Sign out</button><button type="button" class="theme-btn" id="theme-btn" aria-label="Switch to dark mode">Dark mode</button></div></div>
 </aside>
 <div class="mainc">
   <div class="band topbar"><div class="wrap">
@@ -146,9 +158,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       <div class="brand"><svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#2f6bff"></rect><path d="M46.6 46.6 A20.6 20.6 0 1 1 52.6 32" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="5" stroke-linecap="round"></path><path d="M32 11.4 A20.6 20.6 0 0 1 52.6 32" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"></path><path d="M17 33h7l3.5-8 6 15 3.5-7h10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path></svg><span class="bname">Pulse<small>Digital Experience</small></span></div>
       <div class="who">
         <select id="client" aria-label="Company" hidden></select>
-        <button class="btn" id="reportBtn">Monthly report</button>
-        <button class="btn" id="refresh">Refresh</button>
-        <button class="btn signout">Sign out</button>
+        <button class="btn" id="refresh" aria-label="Refresh" title="Refresh now"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg></button>
       </div>
     </div>
     <h1 id="headline"><span class="eyebrow" id="eyebrow">Digital Workplace Overview</span><span id="hname">Loading…</span></h1>
@@ -264,13 +274,13 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     .ig-all{display:flex;justify-content:flex-end}
     </style>
     <section id="issues">
-      <h2>Open issues <span class="note" id="iss-count" style="font-weight:400;font-size:15px"></span></h2>
+      <h2 class="dup-h">Open issues</h2><p class="iss-count" id="iss-count"></p>
       <p class="note">Problems that need someone now, grouped by problem. Open a group to see the PCs. Press I'm on it when you start. Once the problem is fixed on the PC, the agent's next check closes it by itself; crashes close after 3 days with no repeat. Fix history and times go in the monthly report.</p>
       <div class="iss" id="iss-list"></div>
       <p class="note" id="iss-msg" role="status" style="margin-top:8px"></p>
     </section>
     <section id="perf">
-      <h2>Performance</h2>
+      <h2 class="dup-h">Performance</h2>
       <p class="note">Last 7 days, from every check-in. Worst endpoints first. Tap a PC for its last 24 hours and the apps using the most memory.</p>
       <div class="pstats" id="perf-stats"></div>
       <div class="card" id="base-card" style="margin-bottom:12px"><h3 style="margin:0 0 2px;font-size:16px">Compared with the rest of the office</h3>
@@ -295,24 +305,24 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       <div class="bars" id="stability"></div>
     </section>
     <section id="trends">
-      <h2>Score and sentiment</h2>
+      <h2 class="dup-h">Score and sentiment</h2>
       <p class="note">The DEX score by day. CPU, memory, disk and boot time for each PC are under Performance.</p>
       <div class="card"><h3 style="margin:0 0 2px;font-size:16px">DEX score and user rating</h3>
         <p class="note" style="margin:0 0 6px">Solid line: average DEX score of your endpoints, by day (left axis, 0 to 100). Dashed line: average rating users gave in the monthly pop-up, by week (right axis, 1 to 5). A rating of 4 sits at the same height as a score of 80, so you can see when they drift apart.</p>
         <div class="chart" id="ch-score"></div></div>
     </section>
     <section id="compliance">
-      <h2>Compliance</h2>
+      <h2 class="dup-h">Compliance</h2>
       <p class="note">Windows update and antivirus status for each PC, from its latest check-in. A PC turns amber as soon as it falls out of compliance, and red if it stays out too long. Open a group to see each PC; tap a colour to list just those.</p>
       <div class="comp">
-        <details class="card compg" id="comp-patch">
-          <summary><span class="sum-h">Patch compliance</span><b class="comp-pct" id="patch-pct">–</b><span class="note" id="patch-sub"></span><span class="cg-mark" id="patch-mark"></span></summary>
+        <details class="card compg" id="comp-patch" open>
+          <summary><span class="sum-h">Windows updates</span><b class="comp-pct" id="patch-pct">–</b><span class="note" id="patch-sub"></span><span class="cg-mark" id="patch-mark"></span></summary>
           <div class="rag" id="patch-rag" style="margin-top:12px"></div>
           <p class="note">Compliant: an update installed in the last 30 days, nothing waiting, no restart pending. Important (amber): out of compliance for less than <span class="red-after" data-k="patch">7</span> days. Critical (red): out of compliance for <span class="red-after" data-k="patch">7</span> days or more.</p>
           <div class="scroll"><table class="stack"><thead><tr><th>PC</th><th>Status</th></tr></thead><tbody id="patch-rows"></tbody></table></div>
         </details>
-        <details class="card compg" id="comp-av">
-          <summary><span class="sum-h">Antivirus compliance</span><b class="comp-pct" id="av-pct">–</b><span class="note" id="av-sub"></span><span class="cg-mark" id="av-mark"></span></summary>
+        <details class="card compg" id="comp-av" open>
+          <summary><span class="sum-h">Antivirus</span><b class="comp-pct" id="av-pct">–</b><span class="note" id="av-sub"></span><span class="cg-mark" id="av-mark"></span></summary>
           <div class="rag" id="av-rag" style="margin-top:12px"></div>
           <p class="note">Compliant: real-time protection on, virus definitions 3 days old or newer, tamper protection on, a quick scan in the last 7 days. Important (amber): out of compliance for less than <span class="red-after" data-k="av">2</span> days. Critical (red): out of compliance for <span class="red-after" data-k="av">2</span> days or more.</p>
           <div class="scroll"><table class="stack"><thead><tr><th>PC</th><th>Status</th></tr></thead><tbody id="av-rows"></tbody></table></div>
@@ -320,16 +330,16 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       </div>
     </section>
     <section id="endpoints">
-      <h2>Endpoints</h2>
+      <h2 class="dup-h">Endpoints</h2>
       <p class="note">Every PC the agent watches, worst first. An endpoint turns grey when it hasn't checked in for 30 minutes. Open the list, then tap Show details on a PC for its score, usage, hardware and software.</p>
-      <details id="ep-details" class="card compg">
+      <details id="ep-details" class="card compg" open>
         <summary><span class="sum-h" style="font-size:17px">All endpoints</span><span class="note" id="ep-count"></span><span class="cg-mark" id="ep-mark"></span></summary>
         <div class="epf" id="ep-filter" hidden></div>
         <div class="cards" id="cards" style="margin-top:12px"></div>
       </details>
     </section>
     <section class="card" id="review-card">
-      <details id="review">
+      <details id="review" open>
         <summary><span class="sum-h">Software across your PCs</span> <span class="rag" id="review-rag"></span></summary>
         <p class="note" style="margin-top:10px">Red: out of date, the vendor no longer supports it. Amber: older than the version on your other PCs, or a remote-access tool to confirm is approved. Green: no issue found. Tap a colour to list those apps; the list starts with red and amber.</p>
         <div class="scroll"><table class="stack"><thead><tr><th>App</th><th>PC</th><th>Version</th><th>Why</th></tr></thead><tbody id="review-rows"></tbody></table></div>
@@ -350,7 +360,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     #wdlg input{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
     </style>
     <section id="settings" hidden>
-      <h2>Settings</h2>
+      <h2 class="dup-h">Settings</h2>
       <p class="note">Only administrators see this page.</p>
       <div class="card setc">
         <h3>Warranty dates</h3>
@@ -547,7 +557,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
 
   <div class="wrap" id="report-view" hidden>
     <style>
-    .rep-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:-18px 0 16px}
+    .rep-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:20px 0 16px}
     .rep{max-width:880px;padding:36px 40px}
     .rep-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:3px solid var(--ink);padding-bottom:10px;font-size:14px}
     .rep-head span{color:var(--muted)}
@@ -584,7 +594,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     }
     </style>
     <div class="rep-tools">
-      <button class="btn" id="rep-back">Back to dashboard</button>
+      <button class="btn" id="rep-back" hidden>Back to dashboard</button>
       <select id="rep-month" aria-label="Report month"></select>
       <button class="btn primary" id="rep-print">Print or save as PDF</button>
     </div>
@@ -686,15 +696,17 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     if (!session) { screens('signin'); return; }
     for (const s of document.querySelectorAll('.me')) s.textContent = session.user.email || '';
     let me;
-    try { me = await rpc('portal_me'); ME = me; for (const x of document.querySelectorAll('.admin-only')) x.hidden = !me.admin; } catch (e) { screens('noaccess'); return; }
+    try { me = await rpc('portal_me'); ME = me; for (const x of document.querySelectorAll('.admin-only')) x.hidden = !me.admin; if (!me.admin && !savedTheme()) applyTheme('light'); } catch (e) { screens('noaccess'); return; }
     if (!me.clients || !me.clients.length) { screens('noaccess'); return; }
     const sel = $('client');
     const dn = (c) => ((me.brands || []).find((b) => b.name === c) || {}).display_name || c;
     sel.replaceChildren(new Option(me.clients.length > 1 ? 'All companies' : dn(me.clients[0]), ''), ...(me.clients.length > 1 ? me.clients.map((c) => new Option(dn(c), c)) : []));
     sel.hidden = me.clients.length < 2;
     screens('app');
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
     route();
     await load();
+    scrollTo(0, 0);
     clearInterval(timer); timer = setInterval(load, 5 * 60 * 1000);
   }
 
@@ -728,7 +740,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     });
     lastDevs = devs;
     const count = (s) => devs.filter((d) => d.state === s).length;
-    for (const s of ['red', 'amber', 'offline', 'green']) $('k-' + s).textContent = String(count(s));
+    for (const s of ['red', 'amber', 'offline', 'green']) { const n = count(s); $('k-' + s).replaceChildren(String(n), el('small', 'kunit', n === 1 ? ' PC' : ' PCs')); }
     const hostSet = new Set(devs.map((d) => d.hostname));
     const cur = (data.scores.current || []).filter((x) => hostSet.has(x.hostname) && x.score !== null && x.score !== undefined);
     $('k-score').textContent = cur.length ? String(Math.round(cur.reduce((a, x) => a + x.score, 0) / cur.length)) : '–';
@@ -737,8 +749,8 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     const attn = devs.length - count('green');
     renderBrand();
     statusText = !devs.length ? 'No endpoints have checked in yet' : `${devs.length} endpoint${devs.length === 1 ? '' : 's'} monitored · ` + (attn ? `${attn} need${attn === 1 ? 's' : ''} attention` : 'all healthy');
-    if (!$('report-view').hidden) statusText = 'Monthly report';
-    $('updated').textContent = statusText + (lastUpdated ? ' · ' + lastUpdated : '');
+    if (!$('report-view').hidden) statusText = '';
+    $('updated').textContent = [statusText, lastUpdated].filter(Boolean).join(' · ');
     if (epFilter && !devs.some((d) => d.state === epFilter)) epFilter = null;
     renderCards(epFilter ? devs.filter((d) => d.state === epFilter) : devs);
     const ef = $('ep-filter'); ef.replaceChildren(); ef.hidden = !epFilter;
@@ -1635,9 +1647,10 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     const c = $('client').value;
     const b = c ? brands.find((x) => x.name === c) : brands.length === 1 ? brands[0] : null;
     const name = b ? b.display_name : (c || (ME && ME.clients && ME.clients.length === 1 ? ME.clients[0] : 'All companies'));
-    $('hname').textContent = name;
     const pg = location.hash.slice(1), lab = (navLinks.find((a) => a.getAttribute('href') === '#' + pg) || {}).title;
-    $('eyebrow').textContent = !$('report-view').hidden ? 'Monthly report' : lab && pg !== 'overview' ? 'Digital Workplace · ' + lab : 'Digital Workplace Overview';
+    // Page name is the main heading; the company sits above it.
+    $('eyebrow').textContent = name;
+    $('hname').textContent = !$('report-view').hidden ? 'Monthly report' : lab && pg !== 'overview' ? lab : 'Digital Workplace Overview';
     document.title = name + ' · Pulse Digital Experience';
   }
 
@@ -1683,13 +1696,29 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     if (data && data.devices && data.devices.length) render();   // charts measure their width, so draw once visible
     renderBrand();
     const fn = afterRoute; afterRoute = null;
-    if (fn) requestAnimationFrame(fn); else scrollTo(0, 0);
+    // The browser also jumps to the element named in the address; go back to the top after it does.
+    if (fn) requestAnimationFrame(fn); else { scrollTo(0, 0); requestAnimationFrame(() => scrollTo(0, 0)); }
   }
   function go(page, then) {
     afterRoute = then || null;
     if (location.hash === '#' + page) route(); else location.hash = page;
   }
   addEventListener('hashchange', route);
+  // Light / dark: remembered per browser. With no choice saved, admins follow the device and client logins start light.
+  const THEME_KEY = 'pulse-theme';
+  const savedTheme = () => { try { return localStorage.getItem(THEME_KEY); } catch (e) { return null; } };
+  function applyTheme(t) {
+    if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    $('theme-btn').textContent = dark ? 'Light mode' : 'Dark mode';
+    $('theme-btn').setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+    if (data && data.devices && data.devices.length && $('report-view').hidden) render();
+  }
+  $('theme-btn').addEventListener('click', () => {
+    const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    const t = dark ? 'light' : 'dark'; try { localStorage.setItem(THEME_KEY, t); } catch (e) {} applyTheme(t);
+  });
+  applyTheme(savedTheme());
   // Phone menu: open with the Menu button; close on a choice, a tap outside, or Escape.
   const side = document.querySelector('.side');
   const setMenu = (open) => { side.classList.toggle('open', open); $('menu-btn').setAttribute('aria-expanded', String(open)); document.body.style.overflow = open ? 'hidden' : '';
@@ -1789,12 +1818,11 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
   })();
   function showReport(on) {
     $('dash').hidden = on; $('report-view').hidden = !on;
-    if (on) $('updated').textContent = 'Monthly report' + (lastUpdated ? ' · ' + lastUpdated : '');
+    if (on) $('updated').textContent = lastUpdated || '';
     renderBrand();
     if (on) loadReport(); else route();
     scrollTo(0, 0);
   }
-  $('reportBtn').addEventListener('click', () => showReport(true));
   $('rep-back').addEventListener('click', () => showReport(false));
   $('rep-print').addEventListener('click', () => print());
   $('rep-month').addEventListener('change', loadReport);
