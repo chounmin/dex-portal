@@ -657,9 +657,17 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     const lastDay = new Date(Date.UTC(Y0, M0 + 1, 0)).getUTCDate();
     const winStart = Date.UTC(Y0, M0, 1) - 8 * 3600e3, winEnd = Date.UTC(Y0, M0 + 1, 1) - 8 * 3600e3;
     const dex = [...byDay.entries()].map(([d, v]) => ({t: +new Date(d + 'T12:00:00+08:00'), v: Math.round(v.reduce((a, b) => a + b, 0) / v.length)})).sort((a, b) => a.t - b.t).filter((p) => p.t >= winStart);
-    const sent = ((data.sentiment && data.sentiment.weeks) || []).map((w) => ({t: +new Date(w.week + 'T12:00:00+08:00') + 3 * 86400e3, v: Number(w.avg) * 20, raw: Number(w.avg), n: w.n})).filter((p) => p.t + 3 * 86400e3 >= winStart && p.t - 3 * 86400e3 < winEnd);
+    const sent = ((data.sentiment && data.sentiment.weeks) || []).map((w) => ({t: +new Date(w.week + 'T12:00:00+08:00') + 3 * 86400e3, v: Number(w.avg) * 20, raw: Number(w.avg), n: w.n, wk: +new Date(w.week + 'T12:00:00+08:00')})).filter((p) => p.t + 3 * 86400e3 >= winStart && p.t - 3 * 86400e3 < winEnd);
     if (!dex.length && !sent.length) { box.append(el('p', 'empty', 'The first daily score is saved within the hour.')); return; }
     const t0 = dayT(1) - 12 * 3600e3, t1 = dayT(lastDay) + 12 * 3600e3;
+    // Compare each weekly rating with that week's average DEX score; a gap over 20 points is flagged red.
+    const GAP = 20;
+    for (const p of sent) {
+      const wk0 = p.t - 3 * 86400e3, inWk = dex.filter((d) => d.t >= wk0 && d.t < wk0 + 7 * 86400e3);
+      p.dex = inWk.length ? Math.round(inWk.reduce((a, d) => a + d.v, 0) / inWk.length) : null;
+      p.gap = p.dex === null ? null : Math.round(Math.abs(p.dex - p.v));
+      p.flag = p.gap !== null && p.gap > GAP;
+    }
     for (const p of sent) p.t = Math.max(t0, Math.min(p.t, Date.now()));
     const W = Math.max(280, box.clientWidth || 500), H = 220, m = {t: 10, r: 34, b: 26, l: 38};
     const X = (t) => m.l + ((t - t0) / (t1 - t0)) * (W - m.l - m.r);
@@ -689,13 +697,22 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     }
     if (sent.length) {
       add('polyline', {points: sent.map((p) => `${X(p.t)},${Y(p.v)}`).join(' '), fill: 'none', stroke: '#8a4fbf', 'stroke-width': 2.5, 'stroke-dasharray': '7 5'});
-      for (const p of sent) { const c = add('circle', {cx: X(p.t), cy: Y(p.v), r: 4.5, fill: 'var(--panel)', stroke: '#8a4fbf', 'stroke-width': 2.5}); c.append(Object.assign(document.createElementNS(ns, 'title'), {textContent: `Week of ${new Date(p.t - 3 * 86400e3).toLocaleDateString()}: user rating ${p.raw.toFixed(1)} / 5 from ${p.n} answer${p.n === 1 ? '' : 's'}`})); }
+      for (const p of sent) {
+        const x = X(p.t), y = Y(p.v);
+        const c = p.flag
+          ? add('circle', {cx: x, cy: y, r: 6, fill: 'var(--bad)', stroke: 'var(--panel)', 'stroke-width': 1.5})
+          : add('circle', {cx: x, cy: y, r: 4.5, fill: 'var(--panel)', stroke: '#8a4fbf', 'stroke-width': 2.5});
+        const wk = new Date(p.wk).toLocaleDateString(undefined, {day: 'numeric', month: 'short'});
+        c.append(Object.assign(document.createElementNS(ns, 'title'), {textContent: `Week of ${wk}: user rating ${p.raw.toFixed(1)} / 5 from ${p.n} answer${p.n === 1 ? '' : 's'}` + (p.dex !== null ? `. Average DEX ${p.dex}, gap ${p.gap} points` + (p.flag ? ': users feel worse than the PCs look.' : '.') : '')}));
+        if (p.flag) add('text', {x: x + 9, y: y + 4, fill: 'var(--bad)', 'font-weight': 700}, `gap ${p.gap}`);
+      }
     }
     box.append(svg);
     const lg = el('div', 'legend');
     const a = el('span', '', 'Average DEX score'); a.style.setProperty('--k', '#0d7680');
     const b = el('span', '', 'User rating, 1 to 5'); b.style.setProperty('--k', '#8a4fbf');
-    lg.append(a, b); box.append(lg);
+    const g = el('span', '', `Solid red dot: rating and DEX more than ${GAP} points apart`); g.style.setProperty('--k', 'var(--bad)');
+    lg.append(a, b, g); box.append(lg);
     const tm = data.sentiment && data.sentiment.this_month, lm = data.sentiment && data.sentiment.last_month;
     box.prepend(el('p', 'note', new Date(dayT(1)).toLocaleDateString(undefined, {month: 'long', year: 'numeric'}) + ', plotted up to today.'));
     if (tm && tm.n) box.append(el('p', 'note', `User rating this month: ${tm.avg} / 5 from ${tm.n} answer${tm.n === 1 ? '' : 's'}` + (lm && lm.n ? ` (last month ${lm.avg}).` : '.')));
