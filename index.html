@@ -891,7 +891,10 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     const fmt = (t) => new Date(t).toLocaleString(undefined, tlDays <= 1 ? {hour: '2-digit', minute: '2-digit'} : {weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
     const mk = (tag, attrs) => { const n = document.createElementNS(ns, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
     let total = 0;
-    for (const d of devs) {
+    const withEv = devs.filter((d) => data.events.some((e) => e.hostname === d.hostname && +new Date(e.at) >= t0));
+    if (!withEv.length) { $('tl-detail').textContent = ''; box.append(el('p', 'empty', tlDays <= 1 ? 'No crashes or freezes today on any endpoint.' : 'No crashes or freezes in the last 7 days on any endpoint.')); return; }
+    if (withEv.length < devs.length) box.append(el('p', 'note', `Showing the ${withEv.length} endpoint${withEv.length === 1 ? '' : 's'} with crashes or freezes. ${devs.length - withEv.length} had none.`));
+    for (const d of withEv) {
       const evs = data.events.filter((e) => e.hostname === d.hostname && +new Date(e.at) >= t0);
       total += evs.length;
       const row = el('div', 'tl-row');
