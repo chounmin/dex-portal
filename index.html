@@ -377,6 +377,11 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
           <div class="setrow"><button type="button" class="btn primary" id="w-save">Save changes</button><button type="button" class="btn" id="w-cancel">Cancel</button></div>
         </div>
       </div>
+      <div class="card setc" style="margin-top:12px">
+        <h3>Warranty change log</h3>
+        <p class="note">Every change to warranty dates: who made it, when, and what it was before. Only administrators can change dates; client logins can't, from the page or the database.</p>
+        <div class="scroll"><table class="stack wprev"><thead><tr><th>When</th><th>Who</th><th>PC</th><th>What changed</th></tr></thead><tbody id="wlog-rows"></tbody></table></div>
+      </div>
     </section>
     <dialog id="wdlg" aria-labelledby="wdlg-h">
       <form id="wform" method="dialog">
@@ -921,6 +926,28 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     return {ok: true, v: dt.toISOString().slice(0, 10)};
   }
 
+  async function loadWarrantyLog() {
+    const tb = $('wlog-rows'); if (!tb || !(ME && ME.admin)) return;
+    let rows = [];
+    try { rows = await rpc('portal_warranty_history', {p_limit: 30}); } catch (e) { tb.replaceChildren(); const tr = el('tr'); const td = el('td', 'empty', 'Could not load the change log: ' + e.message); td.colSpan = 4; tr.append(td); tb.append(tr); return; }
+    tb.replaceChildren();
+    if (!rows.length) { const tr = el('tr'); const td = el('td', 'empty', 'No changes yet.'); td.colSpan = 4; tr.append(td); tb.append(tr); return; }
+    const f = (v) => v ? fmtD(v) : 'blank';
+    for (const r of rows) {
+      const o = r.old || {}, n = r.new || {}, parts = [];
+      for (const [k, lbl] of [['purchase_date', 'Purchased'], ['warranty_end', 'Warranty end'], ['vendor', 'Vendor'], ['note', 'Note']]) {
+        if ((o[k] || null) === (n[k] || null)) continue;
+        const isDate = k.endsWith('date') || k === 'warranty_end';
+        parts.push(r.action === 'added' ? `${lbl} ${isDate ? f(n[k]) : n[k] || 'blank'}` : `${lbl} ${isDate ? f(o[k]) : o[k] || 'blank'} → ${isDate ? f(n[k]) : n[k] || 'blank'}`);
+      }
+      const tr = el('tr');
+      tr.append(el('td', '', new Date(r.at).toLocaleString(undefined, {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'})),
+        el('td', '', r.by === 'demo' ? 'demo data' : r.by || '–'), el('td', '', `${r.hostname || '–'}${r.client ? ' · ' + dispName(r.client) : ''}`),
+        el('td', '', r.action === 'removed' ? 'Removed' : parts.join('; ') || (r.action === 'added' ? 'Added' : 'No change')));
+      tb.append(tr);
+    }
+  }
+
   let wPending = [];
   $('w-file').addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -977,7 +1004,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       data.warranty = await rpc('portal_warranty');
       wPending = []; $('w-prev').hidden = true;
       msg.className = 'wmsg ok'; msg.textContent = `Saved warranty dates for ${r.saved} PC${r.saved === 1 ? '' : 's'}.` + ((r.not_found || []).length ? ` Not found: ${r.not_found.join(', ')}.` : '');
-      render();
+      render(); loadWarrantyLog();
     } catch (err) { msg.className = 'wmsg err'; msg.textContent = 'Could not save: ' + err.message; $('w-save').disabled = false; }
   });
 
@@ -1695,6 +1722,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     for (const a of navLinks) a.classList.toggle('on', a.getAttribute('href') === '#' + page);
     if (data && data.devices && data.devices.length) render();   // charts measure their width, so draw once visible
     renderBrand();
+    if (page === 'settings') loadWarrantyLog();
     const fn = afterRoute; afterRoute = null;
     // The browser also jumps to the element named in the address; go back to the top after it does.
     if (fn) requestAnimationFrame(fn); else { scrollTo(0, 0); requestAnimationFrame(() => scrollTo(0, 0)); }
