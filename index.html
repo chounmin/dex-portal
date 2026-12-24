@@ -513,6 +513,8 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     <div class="meter"><span>C: drive used</span><i><em data-m="c_used"></em></i><b><span data-f="c_free_pct"></span>% free</b></div>
     <details><summary>Hardware and security</summary><dl>
       <dt>Serial</dt><dd data-f="serial"></dd>
+      <dt>Purchased</dt><dd data-f="w_purchase"></dd>
+      <dt>Warranty</dt><dd data-f="w_status"></dd>
       <dt>Processor</dt><dd data-f="cpu"></dd>
       <dt>Memory</dt><dd><span data-f="ram_gb"></span> GB</dd>
       <dt>Drives</dt><dd data-f="drives"></dd>
@@ -602,11 +604,11 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
   async function load() {
     $('refresh').disabled = true;
     try {
-      const [devices, alerts, trend, stability, devsw, events, scores, compliance, issues, sentiment, weekEvents, perf] = await Promise.all(
+      const [devices, alerts, trend, stability, devsw, events, scores, compliance, issues, sentiment, weekEvents, perf, warranty] = await Promise.all(
         [rpc('portal_devices'), rpc('portal_alerts', {p_days: 7}), rpc('portal_trend'), rpc('portal_stability'),
          rpc('portal_device_software'), rpc('portal_events', {p_days: tlDays}), rpc('portal_scores', {p_days: 30}), rpc('portal_compliance'),
-         rpc('portal_issues'), rpc('portal_sentiment', {p_days: 31}), rpc('portal_week_events', {p_days: 35}), rpc('portal_performance', {p_days: 7}).catch(() => [])]);
-      data = {devices, alerts, trend, stability, devsw, events, scores, compliance, issues, sentiment, weekEvents, perf};
+         rpc('portal_issues'), rpc('portal_sentiment', {p_days: 31}), rpc('portal_week_events', {p_days: 35}), rpc('portal_performance', {p_days: 7}).catch(() => []), rpc('portal_warranty').catch(() => [])]);
+      data = {devices, alerts, trend, stability, devsw, events, scores, compliance, issues, sentiment, weekEvents, perf, warranty};
       lastUpdated = 'Updated ' + new Date().toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
       $('updated').textContent = (statusText ? statusText + ' · ' : '') + lastUpdated;
       render();
@@ -686,6 +688,23 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     target.setAttribute('tabindex', '-1'); target.focus({preventScroll: true});
   });
 
+  // Warranty: stored in Supabase (device_warranty). Amber 60 days before it ends, red once it has ended.
+  const fmtD = (x) => new Date(x + 'T00:00:00').toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'});
+  function wInfo(host) {
+    const w = (data.warranty || []).find((x) => x.hostname === host);
+    if (!w) return {purchase: null, status: null, alert: null};
+    const m = w.age_months;
+    const purchase = w.purchase_date ? fmtD(w.purchase_date) + (m === null ? '' : ` (${m < 12 ? m + ' month' + (m === 1 ? '' : 's') : (m / 12).toFixed(1).replace(/\.0$/, '') + ' years'} old)`) : 'Not recorded';
+    const dl = w.warranty_days_left;
+    let status = 'Not recorded', alert = null;
+    if (w.warranty_end) {
+      status = (dl < 0 ? 'Ended ' : 'Until ') + fmtD(w.warranty_end) + (dl < 0 ? '' : ` (${dl} day${dl === 1 ? '' : 's'} left)`) + (w.vendor ? ' · ' + w.vendor : '');
+      if (dl < 0) alert = {severity: 'amber', message: `Warranty ended ${fmtD(w.warranty_end)}`};
+      else if (dl <= 60) alert = {severity: 'amber', message: `Warranty ends in ${dl} day${dl === 1 ? '' : 's'}`};
+    }
+    return {purchase, status, alert};
+  }
+
   function renderCards(devs) {
     const box = $('cards'); box.replaceChildren();
     if (!devs.length) { box.append(el('p', 'empty', 'No PCs yet. Install the agent with the company\'s enrollment key.')); return; }
@@ -699,7 +718,8 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
         firewall: d.firewall_on === true ? 'On for all profiles' : d.firewall_on === false ? 'Off on at least one profile' : null,
         wifi_signal: d.wifi_signal ? d.wifi_signal + '%' : null,
         battery_health: d.battery_health ? d.battery_health + '% of design' : null,
-        c_used: d.c_free_pct === null ? null : 100 - Number(d.c_free_pct)
+        c_used: d.c_free_pct === null ? null : 100 - Number(d.c_free_pct),
+        w_purchase: wInfo(d.hostname).purchase, w_status: wInfo(d.hostname).status
       });
       for (const s of card.querySelectorAll('[data-f]')) s.textContent = show(v[s.dataset.f]);
       card.querySelector('.pill').textContent = {red: 'Critical', amber: 'Important', green: 'Healthy', offline: 'Offline'}[d.state] || show(d.state);
@@ -735,6 +755,8 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
         const out = cr[kind + '_out_days'];
         list.unshift({severity: k, message: `${nm}: ${COMP_LABEL[kind][k].toLowerCase()}` + (out !== null && out !== undefined ? (out < 1 ? ', out since today' : `, out ${out} day${out === 1 ? '' : 's'}`) : '')});
       }
+      const wi = wInfo(d.hostname);
+      if (wi.alert) list.push(wi.alert);
       if (!list.length) ul.append(el('li', 'none', 'No active alerts'));
       for (const a of list) ul.append(el('li', a.severity === 'red' ? 'red' : '', show(a.message)));
       const apps = data.devsw.filter((x) => x.hostname === d.hostname);
