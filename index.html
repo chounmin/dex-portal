@@ -116,6 +116,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     <a href="#endpoints" aria-label="Endpoints" title="Endpoints"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="8" rx="1.2"></rect><path d="M6 14h4M8 11v3"></path></svg><span>Endpoints</span></a>
     <a href="#timeline-card" aria-label="Crashes and freezes" title="Crashes and freezes"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8h3l1.5-4 3 8 1.5-4h4"></path></svg><span>Crashes and freezes</span></a>
     <a href="#trends" aria-label="Trends" title="Trends"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13l4-4 3 2 5-6"></path><path d="M10 5h4v4"></path></svg><span>Trends</span></a>
+    <a href="#perf" aria-label="Performance" title="Performance"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0"></path><path d="M8 11.5l2.6-3.4"></path></svg><span>Performance</span></a>
     <a href="#review-card" aria-label="Software" title="Software"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="2"></rect><path d="M5.5 6h5M5.5 8h5M5.5 10h3"></path></svg><span>Software</span></a>
     <button type="button" id="navReport" aria-label="Monthly report" title="Monthly report"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.8h5.5L12 4.3v9.9H4z"></path><path d="M6 8h4M6 10.5h4M6 5.5h2"></path></svg><span>Monthly report</span></button>
   </nav>
@@ -389,10 +390,32 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     </style>
     <section id="trends">
       <h2>Trends</h2>
-      <p class="note">The DEX score by day. Each PC's current CPU and memory use is on its card under Endpoints.</p>
+      <p class="note">The DEX score by day. CPU, memory, disk and boot time for each PC are under Performance.</p>
       <div class="card"><h3 style="margin:0 0 2px;font-size:16px">DEX score and user rating</h3>
         <p class="note" style="margin:0 0 6px">Solid line: average DEX score of your endpoints, by day (left axis, 0 to 100). Dashed line: average rating users gave in the monthly pop-up, by week (right axis, 1 to 5). A rating of 4 sits at the same height as a score of 80, so you can see when they drift apart.</p>
         <div class="chart" id="ch-score"></div></div>
+    </section>
+
+    <style>
+    .pstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}
+    .pstat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:var(--shadow)}
+    .pstat b{display:block;font-size:24px;color:var(--ink);font-variant-numeric:tabular-nums}
+    .pstat span{font-size:13px;color:var(--muted)}
+    .ptbl td.pv,.ptbl th{white-space:nowrap}.ptbl td{vertical-align:middle}.ptbl .cdet td{white-space:normal}
+    .ptbl td.pv{font-variant-numeric:tabular-nums}
+    .pv i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:middle;background:var(--ok)}
+    .pv[data-s=amber] i{background:var(--warn)}.pv[data-s=red] i{background:var(--bad)}.pv[data-s=none] i{background:var(--line)}
+    .pv small{color:var(--muted);margin-left:4px}
+    .pspark{display:block;width:100%;max-width:520px;height:auto}
+    .pspark text{fill:var(--muted);font-size:11px}
+    @media(max-width:600px){.ptbl td.pv::before{content:attr(data-l) ": ";color:var(--muted);font-size:13px}}
+    </style>
+    <section id="perf">
+      <h2>Performance</h2>
+      <p class="note">Last 7 days, from every check-in. Worst endpoints first. Tap a PC for its last 24 hours and the apps using the most memory.</p>
+      <div class="pstats" id="perf-stats"></div>
+      <div class="card"><div class="scroll"><table class="stack ptbl"><thead><tr><th>PC</th><th>CPU avg / peak</th><th>Memory avg / peak</th><th>Disk C: free</th><th>Boot time</th><th>Up since restart</th></tr></thead><tbody id="perf-rows"></tbody></table></div>
+      <p class="note" style="margin:8px 0 0">Amber and red: CPU average over 50% / 70%, memory average over 70% / 85%, disk C: under 20% / 10% free, boot over 60 / 120 seconds, no restart for over 7 / 14 days.</p></div>
     </section>
 
     <style>
@@ -579,11 +602,11 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
   async function load() {
     $('refresh').disabled = true;
     try {
-      const [devices, alerts, trend, stability, devsw, events, scores, compliance, issues, sentiment, weekEvents] = await Promise.all(
+      const [devices, alerts, trend, stability, devsw, events, scores, compliance, issues, sentiment, weekEvents, perf] = await Promise.all(
         [rpc('portal_devices'), rpc('portal_alerts', {p_days: 7}), rpc('portal_trend'), rpc('portal_stability'),
          rpc('portal_device_software'), rpc('portal_events', {p_days: tlDays}), rpc('portal_scores', {p_days: 30}), rpc('portal_compliance'),
-         rpc('portal_issues'), rpc('portal_sentiment', {p_days: 31}), rpc('portal_week_events', {p_days: 35})]);
-      data = {devices, alerts, trend, stability, devsw, events, scores, compliance, issues, sentiment, weekEvents};
+         rpc('portal_issues'), rpc('portal_sentiment', {p_days: 31}), rpc('portal_week_events', {p_days: 35}), rpc('portal_performance', {p_days: 7}).catch(() => [])]);
+      data = {devices, alerts, trend, stability, devsw, events, scores, compliance, issues, sentiment, weekEvents, perf};
       lastUpdated = 'Updated ' + new Date().toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
       $('updated').textContent = (statusText ? statusText + ' · ' : '') + lastUpdated;
       render();
@@ -629,6 +652,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     renderReview();
     renderCompliance();
     renderIssues();
+    renderPerf();
   }
 
   function goComp(kind, f) {
@@ -1052,6 +1076,76 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
         td.append(b); tr.append(td); tb.append(tr);
       }
     }
+  }
+
+  // Performance: one row per endpoint, graded by thresholds; tap a row for 24-hour CPU/memory and top memory apps.
+  const perfOpen = new Set();
+  const PTH = {cpu: [50, 70], mem: [70, 85], boot: [60, 120], up: [168, 336]};
+  const grade = (v, [a, r]) => v === null || v === undefined ? 'none' : v > r ? 'red' : v > a ? 'amber' : 'green';
+  const gradeDisk = (v) => v === null || v === undefined ? 'none' : v < 10 ? 'red' : v < 20 ? 'amber' : 'green';
+  const fmtUp = (h) => h === null || h === undefined ? '–' : h < 24 ? Math.round(h) + ' h' : Math.round(h / 24) + ' days';
+  function renderPerf() {
+    const c = $('client').value;
+    const rows = (data.perf || []).filter((r) => !c || r.client === c).map((r) => {
+      const g = {cpu: grade(r.cpu_avg, PTH.cpu), mem: grade(r.mem_avg, PTH.mem), disk: gradeDisk(r.disk_c_free_pct), boot: grade(r.boot_s, PTH.boot), up: grade(r.uptime_h, PTH.up)};
+      const worst = Object.values(g).reduce((w, x) => (RANK[x] ?? -1) > (RANK[w] ?? -1) ? x : w, 'green');
+      return {...r, g, worst};
+    }).sort((a, b) => (RANK[b.worst] - RANK[a.worst]) || ((b.mem_avg ?? 0) - (a.mem_avg ?? 0)) || String(a.hostname).localeCompare(String(b.hostname)));
+    const st = $('perf-stats'); st.replaceChildren();
+    const avg = (k) => { const v = rows.map((r) => r[k]).filter((x) => x !== null && x !== undefined); return v.length ? Math.round(v.reduce((a, x) => a + Number(x), 0) / v.length) : null; };
+    const stat = (big, small) => { const d = el('div', 'pstat'); d.append(el('b', '', big), el('span', '', small)); st.append(d); };
+    const ca = avg('cpu_avg'), ma = avg('mem_avg');
+    const lowDisk = rows.filter((r) => r.g.disk === 'red' || r.g.disk === 'amber').length;
+    const slow = rows.filter((r) => r.boot_s !== null && r.boot_s !== undefined).sort((a, b) => b.boot_s - a.boot_s)[0];
+    stat(ca === null ? '–' : ca + '%', 'Average CPU use');
+    stat(ma === null ? '–' : ma + '%', 'Average memory use');
+    stat(String(lowDisk), 'PCs low on disk space');
+    stat(slow ? Math.round(slow.boot_s) + ' s' : '–', slow ? 'Slowest boot · ' + slow.hostname : 'Slowest boot');
+    const tb = $('perf-rows'); tb.replaceChildren();
+    if (!rows.length) { const tr = el('tr'); const td = el('td', 'empty', 'No performance data yet.'); td.colSpan = 6; tr.append(td); tb.append(tr); return; }
+    const cell = (label, s, main, sub) => { const td = el('td', 'pv'); td.dataset.s = s; td.dataset.l = label; td.append(el('i'), document.createTextNode(main)); if (sub) td.append(el('small', '', sub)); return td; };
+    for (const r of rows) {
+      const tr = el('tr', 'crow');
+      const pcTd = el('td'); const btn = el('button', 'crow-btn'); btn.type = 'button'; btn.setAttribute('aria-expanded', String(perfOpen.has(r.hostname)));
+      btn.append(el('span', 'chev'), el('span', '', r.hostname)); pcTd.append(btn);
+      tr.append(pcTd,
+        cell('CPU', r.g.cpu, r.cpu_avg === null ? '–' : r.cpu_avg + '%', r.cpu_peak === null ? '' : '/ ' + Math.round(r.cpu_peak) + '%'),
+        cell('Memory', r.g.mem, r.mem_avg === null ? '–' : r.mem_avg + '%', r.mem_peak === null ? '' : '/ ' + Math.round(r.mem_peak) + '%'),
+        cell('Disk C', r.g.disk, r.disk_c_free_pct === null || r.disk_c_free_pct === undefined ? '–' : Math.round(r.disk_c_free_pct) + '%', r.disk_c_free_gb ? Math.round(r.disk_c_free_gb) + ' GB' : ''),
+        cell('Boot', r.g.boot, r.boot_s === null || r.boot_s === undefined ? '–' : Math.round(r.boot_s) + ' s', ''),
+        cell('Up', r.g.up, fmtUp(r.uptime_h), ''));
+      const dtr = el('tr', 'cdet'); dtr.hidden = !perfOpen.has(r.hostname);
+      const dtd = el('td'); dtd.colSpan = 6;
+      const dl = el('dl', 'cdl');
+      const add = (k, v) => { if (v === null || v === undefined || v === '') return; dl.append(el('dt', '', k)); const dd = el('dd'); if (v instanceof Node) dd.append(v); else dd.textContent = v; dl.append(dd); };
+      add('Last 24 hours', sparkline(r.series || []));
+      const tm = Array.isArray(r.top_memory) ? r.top_memory : [];
+      if (tm.length) { const ul = el('ul', 'rsn'); for (const t of tm) ul.append(el('li', '', `${t.name} · ${t.mem_mb >= 1024 ? (t.mem_mb / 1024).toFixed(1) + ' GB' : t.mem_mb + ' MB'}`)); add('Using the most memory now', ul); }
+      if (r.mem_high_pct) add('Memory above 90%', `${r.mem_high_pct}% of check-ins this week`);
+      add('Hardware', [r.cpu_model, r.ram_gb ? Math.round(r.ram_gb) + ' GB RAM' : null].filter(Boolean).join(' · '));
+      if (r.post_boot_s) add('Ready to use', Math.round(r.post_boot_s) + ' s more after Windows starts');
+      if (r.g.up !== 'green' && r.g.up !== 'none') add('Restart', 'Not restarted for ' + fmtUp(r.uptime_h) + '. A restart clears memory and finishes pending updates.');
+      add('Last check-in', r.checked_at ? new Date(r.checked_at).toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : null);
+      dtd.append(dl); dtr.append(dtd);
+      btn.addEventListener('click', () => { const open = !perfOpen.has(r.hostname); if (open) perfOpen.add(r.hostname); else perfOpen.delete(r.hostname); dtr.hidden = !open; btn.setAttribute('aria-expanded', String(open)); });
+      tb.append(tr, dtr);
+    }
+  }
+  function sparkline(series) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const mk = (tag, a) => { const n = document.createElementNS(ns, tag); for (const k in a) n.setAttribute(k, a[k]); return n; };
+    if (series.length < 2) return 'Not enough check-ins yet.';
+    const W = 480, H = 110, L = 40, R = 8, T = 8, B = 20;
+    const t0 = +new Date(series[0].h), t1 = Math.max(+new Date(series[series.length - 1].h), t0 + 3600e3);
+    const X = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - R), Y = (v) => T + (1 - v / 100) * (H - T - B);
+    const svg = mk('svg', {viewBox: `0 0 ${W} ${H}`, class: 'pspark', role: 'img', 'aria-label': 'CPU and memory use over the last 24 hours'});
+    for (const v of [0, 50, 100]) { svg.append(mk('line', {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--line)'})); const tx = mk('text', {x: L - 6, y: Y(v) + 4, 'text-anchor': 'end'}); tx.textContent = v + '%'; svg.append(tx); }
+    const line = (k, col, dash) => { const pts = series.filter((p) => p[k] !== null && p[k] !== undefined).map((p) => `${X(+new Date(p.h)).toFixed(1)},${Y(Number(p[k])).toFixed(1)}`).join(' '); const a = {points: pts, fill: 'none', stroke: col, 'stroke-width': 2, 'stroke-linejoin': 'round'}; if (dash) a['stroke-dasharray'] = '5 4'; svg.append(mk('polyline', a)); };
+    line('mem', '#2f6bff'); line('cpu', '#8a4fbf', true);
+    for (const [t, anchor] of [[t0, 'start'], [t1, 'end']]) { const tx = mk('text', {x: X(t), y: H - 4, 'text-anchor': anchor}); tx.textContent = new Date(t).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'}); svg.append(tx); }
+    const wrap = el('div'); wrap.append(svg);
+    const lg = el('div', 'legend'); const a = el('span', '', 'Memory'); a.style.setProperty('--k', '#2f6bff'); const b = el('span', '', 'CPU (dashed)'); b.style.setProperty('--k', '#8a4fbf'); lg.append(a, b); wrap.append(lg);
+    return wrap;
   }
 
   function renderTimeline() {
