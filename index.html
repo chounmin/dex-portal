@@ -50,6 +50,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
 .snav a,.snav button{display:flex;align-items:center;gap:10px;padding:9px 10px;min-height:40px;border-radius:8px;color:#c3cddb;text-decoration:none;font:inherit;font-size:14px;font-weight:500;background:none;border:0;cursor:pointer;text-align:left;width:100%}
 .snav a:hover,.snav button:hover{background:rgba(255,255,255,.06);color:#fff}
 .snav a.on{background:rgba(47,107,255,.2);color:#fff}
+.sgrp{display:block;margin:14px 10px 4px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#7f8ba0}
 .snav a:focus-visible,.snav button:focus-visible{outline:2px solid #7aa2ff;outline-offset:1px}
 .cnt{margin-left:auto;background:#e5484d;color:#fff;border-radius:99px;font-size:11px;font-weight:600;padding:0 7px;line-height:18px}
 .side-foot{margin-top:auto;display:flex;flex-direction:column;gap:2px;font-size:12px;padding:10px 8px 0;border-top:1px solid rgba(255,255,255,.08);overflow-wrap:anywhere}
@@ -72,6 +73,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
   .snav{flex-direction:row}
   .snav a,.snav button{width:auto;white-space:nowrap;padding:8px 10px}
   .snav a span:not(.cnt),.snav button span{display:none}
+  .sgrp{display:none}
   #app .band .wrap{grid-template-columns:1fr}
   #app .band .who{grid-column:1;grid-row:3;margin-top:10px}
 }
@@ -112,12 +114,16 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
   <nav class="snav" aria-label="Sections">
     <a href="#overview" aria-label="Overview" title="Overview"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5" rx="1"></rect><rect x="9" y="2" width="5" height="5" rx="1"></rect><rect x="2" y="9" width="5" height="5" rx="1"></rect><rect x="9" y="9" width="5" height="5" rx="1"></rect></svg><span>Overview</span></a>
     <a href="#issues" aria-label="Open issues" title="Open issues"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l6 11H2z"></path><path d="M8 6.5v3"></path><path d="M8 11.5v.01"></path></svg><span>Open issues</span><span class="cnt" id="nav-issues" hidden></span></a>
-    <a href="#compliance" aria-label="Compliance" title="Compliance"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8l5 2v4c0 3-2.2 5.2-5 6.4C5.2 13 3 10.8 3 7.8v-4z"></path><path d="M5.8 8l1.6 1.6L10.4 6.5"></path></svg><span>Compliance</span></a>
-    <a href="#endpoints" aria-label="Endpoints" title="Endpoints"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="8" rx="1.2"></rect><path d="M6 14h4M8 11v3"></path></svg><span>Endpoints</span></a>
-    <a href="#timeline-card" aria-label="Crashes and freezes" title="Crashes and freezes"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8h3l1.5-4 3 8 1.5-4h4"></path></svg><span>Crashes and freezes</span></a>
-    <a href="#trends" aria-label="Trends" title="Trends"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13l4-4 3 2 5-6"></path><path d="M10 5h4v4"></path></svg><span>Trends</span></a>
+    <span class="sgrp">Experience</span>
     <a href="#perf" aria-label="Performance" title="Performance"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0"></path><path d="M8 11.5l2.6-3.4"></path></svg><span>Performance</span></a>
+    <a href="#timeline-card" aria-label="Crashes and freezes" title="Crashes and freezes"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8h3l1.5-4 3 8 1.5-4h4"></path></svg><span>Crashes and freezes</span></a>
+    <a href="#trends" aria-label="Score and sentiment" title="Score and sentiment"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13l4-4 3 2 5-6"></path><path d="M10 5h4v4"></path></svg><span>Score and sentiment</span></a>
+    <span class="sgrp">Security</span>
+    <a href="#compliance" aria-label="Compliance" title="Compliance"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8l5 2v4c0 3-2.2 5.2-5 6.4C5.2 13 3 10.8 3 7.8v-4z"></path><path d="M5.8 8l1.6 1.6L10.4 6.5"></path></svg><span>Compliance</span></a>
+    <span class="sgrp">Inventory</span>
+    <a href="#endpoints" aria-label="Endpoints" title="Endpoints"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="8" rx="1.2"></rect><path d="M6 14h4M8 11v3"></path></svg><span>Endpoints</span></a>
     <a href="#review-card" aria-label="Software" title="Software"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="2"></rect><path d="M5.5 6h5M5.5 8h5M5.5 10h3"></path></svg><span>Software</span></a>
+    <span class="sgrp">Reports</span>
     <button type="button" id="navReport" aria-label="Monthly report" title="Monthly report"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.8h5.5L12 4.3v9.9H4z"></path><path d="M6 8h4M6 10.5h4M6 5.5h2"></path></svg><span>Monthly report</span></button>
   </nav>
   <div class="side-foot"><span class="side-lbl">Signed in as</span><span class="me"></span></div>
@@ -233,6 +239,71 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       <div class="iss" id="iss-list"></div>
       <p class="note" id="iss-msg" role="status" style="margin-top:8px"></p>
     </section>
+    <section id="perf" style="margin-top:36px">
+      <h2>Performance</h2>
+      <p class="note">Last 7 days, from every check-in. Worst endpoints first. Tap a PC for its last 24 hours and the apps using the most memory.</p>
+      <div class="pstats" id="perf-stats"></div>
+      <div class="card" id="base-card" style="margin-bottom:12px"><h3 style="margin:0 0 2px;font-size:16px">Compared with the rest of the office</h3>
+        <p class="note" style="margin:0 0 8px">Each company's typical PC is the middle value (median) of its endpoints. A PC is an outlier when it boots 1.5 times slower and at least 20 seconds slower, uses 20 points more memory or CPU, or scores 15 DEX points lower than the typical PC. Needs at least 3 PCs per company.</p>
+        <div id="base-body"></div></div>
+      <div class="card"><div class="scroll"><table class="stack ptbl"><thead><tr><th>PC</th><th>CPU avg / peak</th><th>Memory avg / peak</th><th>Disk C: free</th><th>Boot time</th><th>Sign-in time</th><th>Up since restart</th></tr></thead><tbody id="perf-rows"></tbody></table></div>
+      <p class="note" style="margin:8px 0 0">Amber and red: CPU average over 50% / 70%, memory average over 70% / 85%, disk C: under 20% / 10% free, boot over 60 / 120 seconds, sign-in over 30 / 60 seconds, no restart for over 7 / 14 days.</p></div>
+    </section>
+    <section class="card" id="timeline-card">
+      <div class="tl-head">
+        <h2>Crashes and freezes</h2>
+        <div class="seg" role="group" aria-label="Time range"><button data-days="1" aria-pressed="true">Today</button><button data-days="7" aria-pressed="false">Last 7 days</button></div>
+      </div>
+      <p class="note">One dot per event, at the time it happened. Tap or hover a dot for the app and error.</p>
+      <div class="tl-key"><span style="--k:var(--bad)">App crash</span><span style="--k:var(--warn)">App froze</span><span style="--k:var(--ink)">Blue screen</span></div>
+      <div id="timeline"></div>
+      <p id="tl-detail" role="status"></p>
+    </section>
+    <section class="card">
+      <h2>Apps that crashed or froze, last 7 days</h2>
+      <p class="note">Red bars are crashes, amber bars are hangs.</p>
+      <div class="bars" id="stability"></div>
+    </section>
+    <section id="trends">
+      <h2>Score and sentiment</h2>
+      <p class="note">The DEX score by day. CPU, memory, disk and boot time for each PC are under Performance.</p>
+      <div class="card"><h3 style="margin:0 0 2px;font-size:16px">DEX score and user rating</h3>
+        <p class="note" style="margin:0 0 6px">Solid line: average DEX score of your endpoints, by day (left axis, 0 to 100). Dashed line: average rating users gave in the monthly pop-up, by week (right axis, 1 to 5). A rating of 4 sits at the same height as a score of 80, so you can see when they drift apart.</p>
+        <div class="chart" id="ch-score"></div></div>
+    </section>
+    <section id="compliance" style="margin-top:36px">
+      <h2>Compliance</h2>
+      <p class="note">Windows update and antivirus status for each PC, from its latest check-in. A PC turns amber as soon as it falls out of compliance, and red if it stays out too long. Open a group to see each PC; tap a colour to list just those.</p>
+      <div class="comp">
+        <details class="card compg" id="comp-patch">
+          <summary><span class="sum-h">Patch compliance</span><b class="comp-pct" id="patch-pct">–</b><span class="note" id="patch-sub"></span><span class="cg-mark" id="patch-mark"></span></summary>
+          <div class="rag" id="patch-rag" style="margin-top:12px"></div>
+          <p class="note">Compliant: an update installed in the last 30 days, nothing waiting, no restart pending. Important (amber): out of compliance for less than <span class="red-after" data-k="patch">7</span> days. Critical (red): out of compliance for <span class="red-after" data-k="patch">7</span> days or more.</p>
+          <div class="scroll"><table class="stack"><thead><tr><th>PC</th><th>Status</th></tr></thead><tbody id="patch-rows"></tbody></table></div>
+        </details>
+        <details class="card compg" id="comp-av">
+          <summary><span class="sum-h">Antivirus compliance</span><b class="comp-pct" id="av-pct">–</b><span class="note" id="av-sub"></span><span class="cg-mark" id="av-mark"></span></summary>
+          <div class="rag" id="av-rag" style="margin-top:12px"></div>
+          <p class="note">Compliant: real-time protection on, virus definitions 3 days old or newer, tamper protection on, a quick scan in the last 7 days. Important (amber): out of compliance for less than <span class="red-after" data-k="av">2</span> days. Critical (red): out of compliance for <span class="red-after" data-k="av">2</span> days or more.</p>
+          <div class="scroll"><table class="stack"><thead><tr><th>PC</th><th>Status</th></tr></thead><tbody id="av-rows"></tbody></table></div>
+        </details>
+      </div>
+    </section>
+    <section id="endpoints" style="margin-top:36px">
+      <h2>Endpoints</h2>
+      <p class="note">Every PC the agent watches, worst first. An endpoint turns grey when it hasn't checked in for 30 minutes. Open the list, then tap Show details on a PC for its score, usage, hardware and software.</p>
+      <details id="ep-details" class="card compg">
+        <summary><span class="sum-h" style="font-size:17px">All endpoints</span><span class="note" id="ep-count"></span><span class="cg-mark" id="ep-mark"></span></summary>
+        <div class="cards" id="cards" style="margin-top:12px"></div>
+      </details>
+    </section>
+    <section class="card" id="review-card">
+      <details id="review">
+        <summary><span class="sum-h">Software across your PCs</span> <span class="rag" id="review-rag"></span></summary>
+        <p class="note" style="margin-top:10px">Red: out of date, the vendor no longer supports it. Amber: older than the version on your other PCs, or a remote-access tool to confirm is approved. Green: no issue found. Tap a colour to list those apps; the list starts with red and amber.</p>
+        <div class="scroll"><table class="stack"><thead><tr><th>App</th><th>PC</th><th>Version</th><th>Why</th></tr></thead><tbody id="review-rows"></tbody></table></div>
+      </details>
+    </section>
     <dialog id="fixdlg" aria-labelledby="fix-h">
       <form id="fixform">
         <h2 id="fix-h">Mark as fixed</h2>
@@ -277,24 +348,6 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     .rsn{margin:4px 0 0;padding-left:16px;font-size:12px;color:var(--muted)}
     .comp table td{overflow-wrap:anywhere}.comp table td:first-child{overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
     </style>
-    <section id="compliance" style="margin-top:36px">
-      <h2>Compliance</h2>
-      <p class="note">Windows update and antivirus status for each PC, from its latest check-in. A PC turns amber as soon as it falls out of compliance, and red if it stays out too long. Open a group to see each PC; tap a colour to list just those.</p>
-      <div class="comp">
-        <details class="card compg" id="comp-patch">
-          <summary><span class="sum-h">Patch compliance</span><b class="comp-pct" id="patch-pct">–</b><span class="note" id="patch-sub"></span><span class="cg-mark" id="patch-mark"></span></summary>
-          <div class="rag" id="patch-rag" style="margin-top:12px"></div>
-          <p class="note">Compliant: an update installed in the last 30 days, nothing waiting, no restart pending. Important (amber): out of compliance for less than <span class="red-after" data-k="patch">7</span> days. Critical (red): out of compliance for <span class="red-after" data-k="patch">7</span> days or more.</p>
-          <div class="scroll"><table class="stack"><thead><tr><th>PC</th><th>Status</th></tr></thead><tbody id="patch-rows"></tbody></table></div>
-        </details>
-        <details class="card compg" id="comp-av">
-          <summary><span class="sum-h">Antivirus compliance</span><b class="comp-pct" id="av-pct">–</b><span class="note" id="av-sub"></span><span class="cg-mark" id="av-mark"></span></summary>
-          <div class="rag" id="av-rag" style="margin-top:12px"></div>
-          <p class="note">Compliant: real-time protection on, virus definitions 3 days old or newer, tamper protection on, a quick scan in the last 7 days. Important (amber): out of compliance for less than <span class="red-after" data-k="av">2</span> days. Critical (red): out of compliance for <span class="red-after" data-k="av">2</span> days or more.</p>
-          <div class="scroll"><table class="stack"><thead><tr><th>PC</th><th>Status</th></tr></thead><tbody id="av-rows"></tbody></table></div>
-        </details>
-      </div>
-    </section>
     <style>
     .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px;align-items:start}
     .pc{border-left:6px solid var(--c,var(--off));display:grid;gap:10px;align-content:start}
@@ -317,14 +370,6 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;font-size:14px;margin:8px 0 0}
     dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
     </style>
-    <section id="endpoints" style="margin-top:36px">
-      <h2>Endpoints</h2>
-      <p class="note">Every PC the agent watches, worst first. An endpoint turns grey when it hasn't checked in for 30 minutes. Open the list, then tap Show details on a PC for its score, usage, hardware and software.</p>
-      <details id="ep-details" class="card compg">
-        <summary><span class="sum-h" style="font-size:17px">All endpoints</span><span class="note" id="ep-count"></span><span class="cg-mark" id="ep-mark"></span></summary>
-        <div class="cards" id="cards" style="margin-top:12px"></div>
-      </details>
-    </section>
 
 
     <style>
@@ -339,7 +384,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     .tl-axis{margin-left:calc(10em + 10px)}
     .tl-axis svg{display:block;width:100%;height:18px;overflow:visible}
     .tl-axis text,.tl-row text{fill:var(--muted);font-size:12px}
-    #tl-detail{min-height:1.5em;font-size:14px;margin:8px 0 0}
+    #tl-detail{min-height:1.5em;font-size:14px;margin:8px 0 0;white-space:pre-line}
     .tl-key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
     .tl-key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--k)}
     .sum-h{font-weight:600;font-size:16px;color:var(--ink)}
@@ -371,16 +416,6 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     .sw td{overflow-wrap:anywhere}.sw .tag{white-space:normal}
     @media(max-width:600px){.tl-row{grid-template-columns:minmax(0,6em) minmax(0,1fr)}.tl-axis{margin-left:calc(6em + 10px)}}
     </style>
-    <section class="card" id="timeline-card">
-      <div class="tl-head">
-        <h2>Crashes and freezes</h2>
-        <div class="seg" role="group" aria-label="Time range"><button data-days="1" aria-pressed="true">Today</button><button data-days="7" aria-pressed="false">Last 7 days</button></div>
-      </div>
-      <p class="note">One dot per event, at the time it happened. Tap or hover a dot for the app and error.</p>
-      <div class="tl-key"><span style="--k:var(--bad)">App crash</span><span style="--k:var(--warn)">App froze</span><span style="--k:var(--ink)">Blue screen</span></div>
-      <div id="timeline"></div>
-      <p id="tl-detail" role="status"></p>
-    </section>
     <style>
     .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:12px}
     .chart{position:relative;min-height:210px}.chart svg{display:block;width:100%;height:auto;overflow:visible}
@@ -388,13 +423,6 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin-top:6px}
     .legend span::before{content:"";display:inline-block;width:12px;height:3px;margin-right:6px;vertical-align:middle;background:var(--k)}
     </style>
-    <section id="trends">
-      <h2>Trends</h2>
-      <p class="note">The DEX score by day. CPU, memory, disk and boot time for each PC are under Performance.</p>
-      <div class="card"><h3 style="margin:0 0 2px;font-size:16px">DEX score and user rating</h3>
-        <p class="note" style="margin:0 0 6px">Solid line: average DEX score of your endpoints, by day (left axis, 0 to 100). Dashed line: average rating users gave in the monthly pop-up, by week (right axis, 1 to 5). A rating of 4 sits at the same height as a score of 80, so you can see when they drift apart.</p>
-        <div class="chart" id="ch-score"></div></div>
-    </section>
 
     <style>
     .pstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}
@@ -417,16 +445,6 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     .pspark text{fill:var(--muted);font-size:11px}
     @media(max-width:600px){.ptbl td.pv::before{content:attr(data-l) ": ";color:var(--muted);font-size:13px}}
     </style>
-    <section id="perf">
-      <h2>Performance</h2>
-      <p class="note">Last 7 days, from every check-in. Worst endpoints first. Tap a PC for its last 24 hours and the apps using the most memory.</p>
-      <div class="pstats" id="perf-stats"></div>
-      <div class="card" id="base-card" style="margin-bottom:12px"><h3 style="margin:0 0 2px;font-size:16px">Compared with the rest of the office</h3>
-        <p class="note" style="margin:0 0 8px">Each company's typical PC is the middle value (median) of its endpoints. A PC is an outlier when it boots 1.5 times slower and at least 20 seconds slower, uses 20 points more memory or CPU, or scores 15 DEX points lower than the typical PC. Needs at least 3 PCs per company.</p>
-        <div id="base-body"></div></div>
-      <div class="card"><div class="scroll"><table class="stack ptbl"><thead><tr><th>PC</th><th>CPU avg / peak</th><th>Memory avg / peak</th><th>Disk C: free</th><th>Boot time</th><th>Up since restart</th></tr></thead><tbody id="perf-rows"></tbody></table></div>
-      <p class="note" style="margin:8px 0 0">Amber and red: CPU average over 50% / 70%, memory average over 70% / 85%, disk C: under 20% / 10% free, boot over 60 / 120 seconds, no restart for over 7 / 14 days.</p></div>
-    </section>
 
     <style>
     .bars{display:grid;gap:8px}
@@ -442,20 +460,8 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     .dot.red{background:var(--bad)}.dot.amber{background:var(--warn)}.dot.cleared{background:var(--ok)}
     @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0}}
     </style>
-    <section class="card">
-      <h2>Apps that crashed or froze, last 7 days</h2>
-      <p class="note">Red bars are crashes, amber bars are hangs.</p>
-      <div class="bars" id="stability"></div>
-    </section>
 
 
-    <section class="card" id="review-card">
-      <details id="review">
-        <summary><span class="sum-h">Software across your PCs</span> <span class="rag" id="review-rag"></span></summary>
-        <p class="note" style="margin-top:10px">Red: out of date, the vendor no longer supports it. Amber: older than the version on your other PCs, or a remote-access tool to confirm is approved. Green: no issue found. Tap a colour to list those apps; the list starts with red and amber.</p>
-        <div class="scroll"><table class="stack"><thead><tr><th>App</th><th>PC</th><th>Version</th><th>Why</th></tr></thead><tbody id="review-rows"></tbody></table></div>
-      </details>
-    </section>
 
     <p class="note" style="margin:30px 0">Data comes from the DEX agent on each PC, which checks in every 15 minutes. This page refreshes every 5 minutes while open.</p>
   </div>
@@ -1119,14 +1125,14 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
 
   // Performance: one row per endpoint, graded by thresholds; tap a row for 24-hour CPU/memory and top memory apps.
   const perfOpen = new Set();
-  const PTH = {cpu: [50, 70], mem: [70, 85], boot: [60, 120], up: [168, 336]};
+  const PTH = {cpu: [50, 70], mem: [70, 85], boot: [60, 120], logon: [30, 60], up: [168, 336]};
   const grade = (v, [a, r]) => v === null || v === undefined ? 'none' : v > r ? 'red' : v > a ? 'amber' : 'green';
   const gradeDisk = (v) => v === null || v === undefined ? 'none' : v < 10 ? 'red' : v < 20 ? 'amber' : 'green';
   const fmtUp = (h) => h === null || h === undefined ? '–' : h < 24 ? Math.round(h) + ' h' : Math.round(h / 24) + ' days';
   function renderPerf() {
     const c = $('client').value;
     const rows = (data.perf || []).filter((r) => !c || r.client === c).map((r) => {
-      const g = {cpu: grade(r.cpu_avg, PTH.cpu), mem: grade(r.mem_avg, PTH.mem), disk: gradeDisk(r.disk_c_free_pct), boot: grade(r.boot_s, PTH.boot), up: grade(r.uptime_h, PTH.up)};
+      const g = {cpu: grade(r.cpu_avg, PTH.cpu), mem: grade(r.mem_avg, PTH.mem), disk: gradeDisk(r.disk_c_free_pct), boot: grade(r.boot_s, PTH.boot), logon: grade(r.logon_avg, PTH.logon), up: grade(r.uptime_h, PTH.up)};
       const worst = Object.values(g).reduce((w, x) => (RANK[x] ?? -1) > (RANK[w] ?? -1) ? x : w, 'green');
       return {...r, g, worst};
     }).sort((a, b) => (RANK[b.worst] - RANK[a.worst]) || ((b.mem_avg ?? 0) - (a.mem_avg ?? 0)) || String(a.hostname).localeCompare(String(b.hostname)));
@@ -1142,7 +1148,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     stat(String(lowDisk), 'PCs low on disk space');
     stat(slow ? Math.round(slow.boot_s) + ' s' : '–', slow ? 'Slowest boot · ' + slow.hostname : 'Slowest boot');
     const tb = $('perf-rows'); tb.replaceChildren();
-    if (!rows.length) { const tr = el('tr'); const td = el('td', 'empty', 'No performance data yet.'); td.colSpan = 6; tr.append(td); tb.append(tr); return; }
+    if (!rows.length) { const tr = el('tr'); const td = el('td', 'empty', 'No performance data yet.'); td.colSpan = 7; tr.append(td); tb.append(tr); return; }
     const cell = (label, s, main, sub) => { const td = el('td', 'pv'); td.dataset.s = s; td.dataset.l = label; td.append(el('i'), document.createTextNode(main)); if (sub) td.append(el('small', '', sub)); return td; };
     for (const r of rows) {
       const tr = el('tr', 'crow');
@@ -1154,9 +1160,10 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
         cell('Memory', r.g.mem, r.mem_avg === null ? '–' : r.mem_avg + '%', r.mem_peak === null ? '' : '/ ' + Math.round(r.mem_peak) + '%'),
         cell('Disk C', r.g.disk, r.disk_c_free_pct === null || r.disk_c_free_pct === undefined ? '–' : Math.round(r.disk_c_free_pct) + '%', r.disk_c_free_gb ? Math.round(r.disk_c_free_gb) + ' GB' : ''),
         cell('Boot', r.g.boot, r.boot_s === null || r.boot_s === undefined ? '–' : Math.round(r.boot_s) + ' s', ''),
+        cell('Sign-in', r.g.logon, r.logon_avg === null || r.logon_avg === undefined ? '–' : Math.round(r.logon_avg) + ' s', r.logon_n ? `avg of ${r.logon_n}` : ''),
         cell('Up', r.g.up, fmtUp(r.uptime_h), ''));
       const dtr = el('tr', 'cdet'); dtr.hidden = !perfOpen.has(r.hostname);
-      const dtd = el('td'); dtd.colSpan = 6;
+      const dtd = el('td'); dtd.colSpan = 7;
       const dl = el('dl', 'cdl');
       const add = (k, v) => { if (v === null || v === undefined || v === '') return; dl.append(el('dt', '', k)); const dd = el('dd'); if (v instanceof Node) dd.append(v); else dd.textContent = v; dl.append(dd); };
       add('Last 24 hours', sparkline(r.series || []));
@@ -1165,6 +1172,9 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       if (r.mem_high_pct) add('Memory above 90%', `${r.mem_high_pct}% of check-ins this week`);
       add('Hardware', [r.cpu_model, r.ram_gb ? Math.round(r.ram_gb) + ' GB RAM' : null].filter(Boolean).join(' · '));
       if (r.post_boot_s) add('Ready to use', Math.round(r.post_boot_s) + ' s more after Windows starts');
+      if (r.logon_n) add('Sign-in time', `Average ${Math.round(r.logon_avg)} s, slowest ${Math.round(r.logon_max)} s, over ${r.logon_n} sign-in${r.logon_n === 1 ? '' : 's'} this week (password to usable desktop)`);
+      else if (r.agent_version && r.agent_version < '0.4') add('Sign-in time', `Needs agent v0.4 (this PC runs v${r.agent_version})`);
+      if (r.battery_health !== null && r.battery_health !== undefined) add('Battery', `${Math.round(r.battery_health)}% of original capacity` + (r.battery_cycles ? ` · ${r.battery_cycles} charge cycles` : ''));
       if (r.g.up !== 'green' && r.g.up !== 'none') add('Restart', 'Not restarted for ' + fmtUp(r.uptime_h) + '. A restart clears memory and finishes pending updates.');
       add('Last check-in', r.checked_at ? new Date(r.checked_at).toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : null);
       dtd.append(dl); dtr.append(dtd);
@@ -1186,12 +1196,13 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     for (const [client, list] of byClient) {
       const box = el('div', 'bco'); box.append(el('h4', '', dn(client)));
       if (list.length < 3) { box.append(el('p', 'btyp', `${list.length} PC${list.length === 1 ? '' : 's'} so far. The comparison starts once 3 or more have checked in.`)); body.append(box); continue; }
-      const m = {boot: median(list.map((x) => x.boot_s)), mem: median(list.map((x) => x.mem_avg)), cpu: median(list.map((x) => x.cpu_avg)), dex: median(list.map((x) => x.dex))};
-      box.append(el('p', 'btyp', 'Typical PC: ' + [m.boot !== null ? `boots in ${Math.round(m.boot)} s` : null, m.mem !== null ? `memory ${Math.round(m.mem)}%` : null, m.cpu !== null ? `CPU ${Math.round(m.cpu)}%` : null, m.dex !== null ? `DEX ${Math.round(m.dex)}` : null].filter(Boolean).join(' · ') + ` (${list.length} PCs)`));
+      const m = {logon: median(list.map((x) => x.logon_avg)), boot: median(list.map((x) => x.boot_s)), mem: median(list.map((x) => x.mem_avg)), cpu: median(list.map((x) => x.cpu_avg)), dex: median(list.map((x) => x.dex))};
+      box.append(el('p', 'btyp', 'Typical PC: ' + [m.boot !== null ? `boots in ${Math.round(m.boot)} s` : null, m.logon !== null ? `signs in in ${Math.round(m.logon)} s` : null, m.mem !== null ? `memory ${Math.round(m.mem)}%` : null, m.cpu !== null ? `CPU ${Math.round(m.cpu)}%` : null, m.dex !== null ? `DEX ${Math.round(m.dex)}` : null].filter(Boolean).join(' · ') + ` (${list.length} PCs)`));
       const flagged = [];
       for (const r of list) {
         const why = [];
         if (m.boot && r.boot_s && r.boot_s >= m.boot * 1.5 && r.boot_s - m.boot >= 20) why.push(`boots in ${Math.round(r.boot_s)} s, ${(r.boot_s / m.boot).toFixed(1)} times the typical ${Math.round(m.boot)} s`);
+        if (m.logon && r.logon_avg && r.logon_avg >= m.logon * 1.5 && r.logon_avg - m.logon >= 15) why.push(`sign-in takes ${Math.round(r.logon_avg)} s, ${(r.logon_avg / m.logon).toFixed(1)} times the typical ${Math.round(m.logon)} s`);
         if (m.mem !== null && r.mem_avg !== null && r.mem_avg - m.mem >= 20) why.push(`memory ${r.mem_avg}%, ${Math.round(r.mem_avg - m.mem)} points above typical`);
         if (m.cpu !== null && r.cpu_avg !== null && r.cpu_avg - m.cpu >= 20) why.push(`CPU ${r.cpu_avg}%, ${Math.round(r.cpu_avg - m.cpu)} points above typical`);
         if (m.dex !== null && r.dex !== null && r.dex !== undefined && m.dex - r.dex >= 15) why.push(`DEX ${r.dex}, ${Math.round(m.dex - r.dex)} points below typical`);
@@ -1254,7 +1265,8 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       if (!evs.length) { const t = mk('text', {x: 4, y: 12}); t.textContent = 'none'; svg.append(t); }
       for (const e of evs) {
         const dot = mk('circle', {cx: X(+new Date(e.at)), cy: 17, r: 6, fill: colour[e.kind] || 'var(--off)', 'fill-opacity': 0.85, tabindex: 0});
-        const text = `${fmt(e.at)} · ${d.hostname} · ${e.app || 'Unknown app'} ${label[e.kind] || e.kind}${e.detail ? ' (' + e.detail + ')' : ''}`;
+        const text = `${fmt(e.at)} · ${d.hostname} · ${e.app || 'Unknown app'} ${label[e.kind] || e.kind}${e.detail ? ' (' + e.detail + ')' : ''}` +
+          (e.meaning ? `\nWhat it means: ${e.meaning}.` + (e.hint ? ` Where to start: ${e.hint}.` : '') : '');
         const ttl = mk('title', {}); ttl.textContent = text; dot.append(ttl);
         const showIt = () => { $('tl-detail').textContent = text; };
         dot.addEventListener('click', showIt); dot.addEventListener('focus', showIt); dot.addEventListener('mouseenter', showIt);
@@ -1361,11 +1373,16 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
 
   // Side navigation: highlight the section in view; jump back from the report view.
   const navLinks = [...document.querySelectorAll('.snav a')];
-  for (const a of navLinks) a.addEventListener('click', () => { if (!$('report-view').hidden) showReport(false); });
+  let navClicked = null;
+  for (const a of navLinks) a.addEventListener('click', () => { navClicked = a; if (!$('report-view').hidden) showReport(false); setTimeout(markNav, 400); });
+  addEventListener('wheel', () => { navClicked = null; }, {passive: true});
+  addEventListener('touchmove', () => { navClicked = null; }, {passive: true});
   $('navReport').addEventListener('click', () => showReport(true));
   const markNav = () => {
     let cur = navLinks[0];
     for (const a of navLinks) { const sec = document.querySelector(a.getAttribute('href')); if (sec && sec.getBoundingClientRect().top < 140) cur = a; }
+    // At the very bottom the last sections cannot reach the top; highlight the one that was clicked, else the last.
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) cur = navClicked && navClicked.isConnected ? navClicked : navLinks[navLinks.length - 1];
     for (const a of navLinks) a.classList.toggle('on', a === cur && $('report-view').hidden);
   };
   addEventListener('scroll', markNav, {passive: true});
