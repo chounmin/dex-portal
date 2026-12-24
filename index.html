@@ -178,6 +178,24 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     </div>
     </section>
     <style>
+    .ovp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;margin-top:4px}
+    .ovp .card{display:flex;flex-direction:column;gap:8px;margin:0}
+    .ovp h3{margin:0;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:8px}
+    .ovp h3 .cnt2{margin-left:auto;font-size:13px;font-weight:500;color:var(--muted)}
+    .ovp ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+    .ovp li{font-size:14px;display:flex;gap:8px;align-items:baseline}
+    .ovp li i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok);transform:translateY(-1px)}
+    .ovp li i[data-s=amber]{background:var(--warn)}.ovp li i[data-s=red]{background:var(--bad)}.ovp li i[data-s=none]{background:var(--line)}
+    .ovp li small{color:var(--muted)}
+    .ovp .stats{display:flex;flex-wrap:wrap;gap:6px 18px}
+    .ovp .stats div b{display:block;font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+    .ovp .stats div span{font-size:12px;color:var(--muted)}
+    .ovp a.more{margin-top:auto;align-self:flex-start;font-size:14px;font-weight:500;color:var(--teal);text-decoration:none;padding:4px 0}
+    .ovp a.more:hover{text-decoration:underline}
+    .ovp .empty{margin:0;font-size:14px}
+    </style>
+    <section id="ov-prev" aria-label="Summary by area"><div class="ovp" id="ovp"></div></section>
+    <style>
     .kbtn{font:inherit;color:inherit;text-align:left;cursor:pointer}
     .kbtn:hover{border-color:var(--c)}.kbtn[aria-expanded=true]{outline:2px solid var(--c);outline-offset:-1px}
     .kbtn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
@@ -239,7 +257,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       <div class="iss" id="iss-list"></div>
       <p class="note" id="iss-msg" role="status" style="margin-top:8px"></p>
     </section>
-    <section id="perf" style="margin-top:36px">
+    <section id="perf">
       <h2>Performance</h2>
       <p class="note">Last 7 days, from every check-in. Worst endpoints first. Tap a PC for its last 24 hours and the apps using the most memory.</p>
       <div class="pstats" id="perf-stats"></div>
@@ -259,7 +277,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       <div id="timeline"></div>
       <p id="tl-detail" role="status"></p>
     </section>
-    <section class="card">
+    <section class="card" id="stab-card">
       <h2>Apps that crashed or froze, last 7 days</h2>
       <p class="note">Red bars are crashes, amber bars are hangs.</p>
       <div class="bars" id="stability"></div>
@@ -271,7 +289,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
         <p class="note" style="margin:0 0 6px">Solid line: average DEX score of your endpoints, by day (left axis, 0 to 100). Dashed line: average rating users gave in the monthly pop-up, by week (right axis, 1 to 5). A rating of 4 sits at the same height as a score of 80, so you can see when they drift apart.</p>
         <div class="chart" id="ch-score"></div></div>
     </section>
-    <section id="compliance" style="margin-top:36px">
+    <section id="compliance">
       <h2>Compliance</h2>
       <p class="note">Windows update and antivirus status for each PC, from its latest check-in. A PC turns amber as soon as it falls out of compliance, and red if it stays out too long. Open a group to see each PC; tap a colour to list just those.</p>
       <div class="comp">
@@ -289,7 +307,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
         </details>
       </div>
     </section>
-    <section id="endpoints" style="margin-top:36px">
+    <section id="endpoints">
       <h2>Endpoints</h2>
       <p class="note">Every PC the agent watches, worst first. An endpoint turns grey when it hasn't checked in for 30 minutes. Open the list, then tap Show details on a PC for its score, usage, hardware and software.</p>
       <details id="ep-details" class="card compg">
@@ -613,6 +631,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     sel.replaceChildren(new Option(me.clients.length > 1 ? 'All companies' : dn(me.clients[0]), ''), ...(me.clients.length > 1 ? me.clients.map((c) => new Option(dn(c), c)) : []));
     sel.hidden = me.clients.length < 2;
     screens('app');
+    route();
     await load();
     clearInterval(timer); timer = setInterval(load, 5 * 60 * 1000);
   }
@@ -671,26 +690,103 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     renderCompliance();
     renderIssues();
     renderPerf();
+    renderPreview(devs);
+  }
+
+  // Overview: one short card per area, each linking to its full page.
+  function renderPreview(devs) {
+    const box = $('ovp'); box.replaceChildren();
+    const c = $('client').value;
+    const hosts = new Set(devs.map((d) => d.hostname));
+    const card = (title, page, count) => {
+      const k = el('div', 'card'); const h = el('h3', '', title); if (count) h.append(el('span', 'cnt2', count)); k.append(h);
+      const body = el('div'); k.append(body);
+      const a = el('a', 'more', 'View all ›'); a.href = '#' + page; k.append(a);
+      box.append(k); return body;
+    };
+    const dot = (sev, text, small) => { const li = el('li'); const i = el('i'); i.dataset.s = sev; li.append(i, el('span', '', text)); if (small) li.append(el('small', '', small)); return li; };
+    const stats = (pairs) => { const d = el('div', 'stats'); for (const [big, lab] of pairs) { const x = el('div'); x.append(el('b', '', big), el('span', '', lab)); d.append(x); } return d; };
+
+    // Open issues: worst three.
+    const iss = (data.issues || []).filter((i) => !c || i.client === c).slice()
+      .sort((a, b) => (a.severity === 'red' ? 0 : 1) - (b.severity === 'red' ? 0 : 1) || String(a.detected_at).localeCompare(String(b.detected_at)));
+    let b = card('Open issues', 'issues', iss.length ? `${iss.length} open` : '');
+    if (!iss.length) b.append(el('p', 'empty', 'No open issues.'));
+    else { const ul = el('ul'); for (const i of iss.slice(0, 3)) ul.append(dot(i.severity === 'red' ? 'red' : 'amber', i.title || i.key, '· ' + i.hostname)); b.append(ul); }
+
+    // Performance: averages and outliers.
+    const perf = (data.perf || []).filter((r) => !c || r.client === c);
+    const avg = (k) => { const v = perf.map((r) => r[k]).filter((x) => x !== null && x !== undefined); return v.length ? Math.round(v.reduce((a, x) => a + Number(x), 0) / v.length) : null; };
+    const slow = perf.filter((r) => r.boot_s).sort((a, b) => b.boot_s - a.boot_s)[0];
+    const outl = document.querySelectorAll('#perf-rows .otag').length;
+    b = card('Performance', 'perf', 'last 7 days');
+    b.append(stats([[avg('cpu_avg') === null ? '–' : avg('cpu_avg') + '%', 'CPU'], [avg('mem_avg') === null ? '–' : avg('mem_avg') + '%', 'Memory'],
+                    [slow ? Math.round(slow.boot_s) + ' s' : '–', 'Slowest boot'], [avg('logon_avg') === null ? '–' : avg('logon_avg') + ' s', 'Sign-in'], [String(outl), 'Outliers']]));
+
+    // Crashes and freezes: this week, by app.
+    const st = (data.stability || []);
+    const crashes = st.filter((x) => x.kind !== 'Hang').reduce((a, x) => a + x.events, 0), hangs = st.filter((x) => x.kind === 'Hang').reduce((a, x) => a + x.events, 0);
+    b = card('Crashes and freezes', 'timeline-card', 'last 7 days');
+    b.append(stats([[String(crashes), 'App crashes'], [String(hangs), 'Freezes']]));
+    if (st.length) { const ul = el('ul'); for (const x of st.slice(0, 3)) ul.append(dot(x.kind === 'Hang' ? 'amber' : 'red', show(x.app), `· ${x.events} on ${x.pcs} PC${x.pcs === 1 ? '' : 's'}`)); b.append(ul); }
+
+    // Score and sentiment: this month's score line and rating.
+    const tm = data.sentiment && data.sentiment.this_month;
+    b = card('Score and sentiment', 'trends', 'this month');
+    const days = new Map();
+    for (const x of (data.scores.history || [])) { if (!hosts.has(x.hostname) || x.score === null || x.score === undefined) continue; if (!days.has(x.day)) days.set(x.day, []); days.get(x.day).push(Number(x.score)); }
+    const pts = [...days.entries()].sort((a, b2) => a[0].localeCompare(b2[0])).slice(-30).map(([, v]) => v.reduce((a, x) => a + x, 0) / v.length);
+    const cur = $('k-score').textContent;
+    b.append(stats([[cur || '–', 'DEX score now'], [tm && tm.n ? `${tm.avg} / 5` : '–', tm && tm.n ? `User rating (${tm.n})` : 'User rating']]));
+    if (pts.length > 1) {
+      const ns = 'http://www.w3.org/2000/svg', W = 300, H = 44, lo = Math.min(...pts) - 5, hi = Math.max(...pts) + 5;
+      const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'pspark'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'DEX score by day this month');
+      const pl = document.createElementNS(ns, 'polyline');
+      pl.setAttribute('points', pts.map((v, i) => `${(i / (pts.length - 1) * (W - 4) + 2).toFixed(1)},${(H - 4 - (v - lo) / Math.max(1, hi - lo) * (H - 8)).toFixed(1)}`).join(' '));
+      pl.setAttribute('fill', 'none'); pl.setAttribute('stroke', '#2f6bff'); pl.setAttribute('stroke-width', '2'); svg.append(pl); b.append(svg);
+    }
+
+    // Compliance: percent compliant and counts.
+    const comp = (data.compliance || []).filter((r) => hosts.has(r.hostname));
+    b = card('Compliance', 'compliance', '');
+    if (!comp.length) b.append(el('p', 'empty', 'No PCs yet.'));
+    else {
+      const ul = el('ul');
+      for (const [kind, nm] of [['patch', 'Windows updates'], ['av', 'Antivirus']]) {
+        const ok = comp.filter((r) => r[kind + '_status'] === 'green').length, nr = comp.filter((r) => r[kind + '_status'] === 'red').length, na = comp.filter((r) => r[kind + '_status'] === 'amber').length;
+        ul.append(dot(nr ? 'red' : na ? 'amber' : 'green', `${nm}: ${Math.round(ok / comp.length * 100)}% compliant`, nr || na ? `· ${nr ? nr + ' critical' : ''}${nr && na ? ', ' : ''}${na ? na + ' important' : ''}` : ''));
+      }
+      b.append(ul);
+    }
+
+    // Endpoints: counts, offline, warranty.
+    const off = devs.filter((d) => d.state === 'offline').length;
+    const wEnd = (data.warranty || []).filter((w) => hosts.has(w.hostname) && w.warranty_days_left !== null && w.warranty_days_left <= 60).length;
+    const noW = (data.warranty || []).filter((w) => hosts.has(w.hostname) && !w.warranty_end).length;
+    b = card('Endpoints', 'endpoints', '');
+    b.append(stats([[String(devs.length), 'Monitored'], [String(off), 'Offline'], [String(wEnd), 'Warranty ending or ended']]));
+    if (noW) b.append(el('p', 'note', `${noW} PC${noW === 1 ? ' has' : 's have'} no warranty dates recorded yet.`));
   }
 
   function goComp(kind, f) {
-    compState[kind].f = f; $('comp-' + kind).open = true; renderCompliance();
-    const card = $('comp-' + kind);
-    card.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
-    card.setAttribute('tabindex', '-1'); card.focus({preventScroll: true});
+    compState[kind].f = f; $('comp-' + kind).open = true;
+    go('compliance', () => { const card = $('comp-' + kind); renderCompliance(); card.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+    card.setAttribute('tabindex', '-1'); card.focus({preventScroll: true}); });
   }
   function goPc(host) {
-    const card = document.getElementById('pc-' + host); if (!card) return;
-    const more = card.querySelector('.pc-more'); if (more) more.open = true;
     $('ep-details').open = true;
-    card.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
-    card.setAttribute('tabindex', '-1'); card.focus({preventScroll: true});
+    go('endpoints', () => {
+      const card = document.getElementById('pc-' + host); if (!card) return;
+      const more = card.querySelector('.pc-more'); if (more) more.open = true;
+      card.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+      card.setAttribute('tabindex', '-1'); card.focus({preventScroll: true});
+    });
   }
   // Tiles jump to the compliance section, filtered to that colour.
   for (const b of document.querySelectorAll('.kbtn')) b.addEventListener('click', () => {
     const st = b.dataset.state;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-    if (st === 'offline') { $('ep-details').open = true; $('endpoints').scrollIntoView({behavior: reduce, block: 'start'}); return; }
+    if (st === 'offline') { $('ep-details').open = true; go('endpoints'); return; }
     const hosts = new Set(lastDevs.filter((d) => d.state === st).map((d) => d.hostname));
     const rows = (data.compliance || []).filter((r) => hosts.has(r.hostname));
     let any = false;
@@ -698,10 +794,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       const n = rows.filter((r) => r[kind + '_status'] === st).length;
       compState[kind].f = st; $('comp-' + kind).open = n > 0; any = any || n > 0;
     }
-    renderCompliance();
-    const target = any || st === 'green' ? $('compliance') : $('issues');
-    target.scrollIntoView({behavior: reduce, block: 'start'});
-    target.setAttribute('tabindex', '-1'); target.focus({preventScroll: true});
+    go(any || st === 'green' ? 'compliance' : 'issues');
   });
 
   // Warranty: stored in Supabase (device_warranty). Amber 60 days before it ends, red once it has ended.
@@ -1340,7 +1433,8 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     const b = c ? brands.find((x) => x.name === c) : brands.length === 1 ? brands[0] : null;
     const name = b ? b.display_name : (c || (ME && ME.clients && ME.clients.length === 1 ? ME.clients[0] : 'All companies'));
     $('hname').textContent = name;
-    $('eyebrow').textContent = $('report-view').hidden ? 'Digital Workplace Overview' : 'Monthly report';
+    const pg = location.hash.slice(1), lab = (navLinks.find((a) => a.getAttribute('href') === '#' + pg) || {}).title;
+    $('eyebrow').textContent = !$('report-view').hidden ? 'Monthly report' : lab && pg !== 'overview' ? 'Digital Workplace · ' + lab : 'Digital Workplace Overview';
     document.title = name + ' · Pulse Digital Experience';
   }
 
@@ -1371,21 +1465,30 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     else sl.append('User sentiment: no ratings yet this month.');
   }
 
-  // Side navigation: highlight the section in view; jump back from the report view.
+  // Pages: each side-menu item shows only its own page. The address (#issues, #perf...) keeps the page on refresh and Back.
+  const PAGES = {overview: ['overview', 'ov-prev'], issues: ['issues'], perf: ['perf'], 'timeline-card': ['timeline-card', 'stab-card'],
+                 trends: ['trends'], compliance: ['compliance'], endpoints: ['endpoints'], 'review-card': ['review-card']};
+  const ALL_PAGE_IDS = Object.values(PAGES).flat();
   const navLinks = [...document.querySelectorAll('.snav a')];
-  let navClicked = null;
-  for (const a of navLinks) a.addEventListener('click', () => { navClicked = a; if (!$('report-view').hidden) showReport(false); setTimeout(markNav, 400); });
-  addEventListener('wheel', () => { navClicked = null; }, {passive: true});
-  addEventListener('touchmove', () => { navClicked = null; }, {passive: true});
-  $('navReport').addEventListener('click', () => showReport(true));
-  const markNav = () => {
-    let cur = navLinks[0];
-    for (const a of navLinks) { const sec = document.querySelector(a.getAttribute('href')); if (sec && sec.getBoundingClientRect().top < 140) cur = a; }
-    // At the very bottom the last sections cannot reach the top; highlight the one that was clicked, else the last.
-    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) cur = navClicked && navClicked.isConnected ? navClicked : navLinks[navLinks.length - 1];
-    for (const a of navLinks) a.classList.toggle('on', a === cur && $('report-view').hidden);
-  };
-  addEventListener('scroll', markNav, {passive: true});
+  let afterRoute = null;
+  function route() {
+    let page = location.hash.slice(1);
+    if (!PAGES[page]) page = 'overview';
+    if (!$('report-view').hidden) { $('dash').hidden = false; $('report-view').hidden = true; renderBrand(); }
+    for (const id of ALL_PAGE_IDS) { const el2 = $(id); if (el2) el2.hidden = !PAGES[page].includes(id); }
+    for (const a of navLinks) a.classList.toggle('on', a.getAttribute('href') === '#' + page);
+    if (data && data.devices && data.devices.length) render();   // charts measure their width, so draw once visible
+    renderBrand();
+    const fn = afterRoute; afterRoute = null;
+    if (fn) requestAnimationFrame(fn); else scrollTo(0, 0);
+  }
+  function go(page, then) {
+    afterRoute = then || null;
+    if (location.hash === '#' + page) route(); else location.hash = page;
+  }
+  addEventListener('hashchange', route);
+  $('navReport').addEventListener('click', () => { for (const a of navLinks) a.classList.remove('on'); showReport(true); });
+  for (const a of navLinks) a.addEventListener('click', (e) => { if (a.getAttribute('href') === location.hash) { e.preventDefault(); route(); } });
 
   function renderIssues() {
     const c = $('client').value;
@@ -1476,7 +1579,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     $('dash').hidden = on; $('report-view').hidden = !on;
     if (on) $('updated').textContent = 'Monthly report' + (lastUpdated ? ' · ' + lastUpdated : '');
     renderBrand();
-    if (on) loadReport(); else render();
+    if (on) loadReport(); else route();
     scrollTo(0, 0);
   }
   $('reportBtn').addEventListener('click', () => showReport(true));
