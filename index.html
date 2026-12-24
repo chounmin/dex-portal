@@ -41,6 +41,37 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow)}
 .empty{color:var(--muted);margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app:not([hidden]){display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;background:#0f1c2e;color:#c3cddb;display:flex;flex-direction:column;gap:22px;padding:18px 12px;border-right:1px solid #1e2d44}
+.side .brand{padding:2px 8px}
+.snav{display:flex;flex-direction:column;gap:2px}
+.snav a,.snav button{display:flex;align-items:center;gap:10px;padding:9px 10px;min-height:40px;border-radius:8px;color:#c3cddb;text-decoration:none;font:inherit;font-size:14px;font-weight:500;background:none;border:0;cursor:pointer;text-align:left;width:100%}
+.snav a:hover,.snav button:hover{background:rgba(255,255,255,.06);color:#fff}
+.snav a.on{background:rgba(47,107,255,.2);color:#fff}
+.snav a:focus-visible,.snav button:focus-visible{outline:2px solid #7aa2ff;outline-offset:1px}
+.cnt{margin-left:auto;background:#e5484d;color:#fff;border-radius:99px;font-size:11px;font-weight:600;padding:0 7px;line-height:18px}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:2px;font-size:12px;padding:10px 8px 0;border-top:1px solid rgba(255,255,255,.08);overflow-wrap:anywhere}
+.side-lbl{color:#7f8ca0}
+#app .band{background:var(--panel);color:var(--ink);padding:16px 0;border-bottom:1px solid var(--line)}
+#app .band .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:center}
+#app .band .top{display:contents}
+#app .band .brand{display:none}
+#app .band .who{grid-column:2;grid-row:1 / span 2;color:var(--muted)}
+#app #headline{grid-column:1;grid-row:1;margin:0;color:var(--ink);font-size:22px}
+#app #updated{grid-column:1;grid-row:2;color:var(--muted);font-size:13px}
+#app .band .btn{background:var(--panel);color:var(--ink);border-color:var(--line)}
+#app .band .btn:hover{border-color:var(--muted);background:var(--panel)}
+#app .band select{background:var(--panel);color:var(--ink);border-color:var(--line)}
+@media (max-width:900px){
+  #app:not([hidden]){grid-template-columns:1fr}
+  .side{height:auto;flex-direction:row;align-items:center;gap:8px;padding:8px 10px;z-index:20;overflow-x:auto;border-right:0;border-bottom:1px solid #1e2d44}
+  .side .brand span,.side-foot{display:none}
+  .snav{flex-direction:row}
+  .snav a,.snav button{width:auto;white-space:nowrap;padding:8px 10px}
+  .snav a span:not(.cnt),.snav button span{display:none}
+  #app .band .wrap{grid-template-columns:1fr}
+  #app .band .who{grid-column:1;grid-row:3;margin-top:10px}
+}
 </style>
 </head>
 <body>
@@ -73,12 +104,26 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
 
 <!-- Signed in -->
 <div id="app" hidden>
-  <div class="band"><div class="wrap">
+<aside class="side" aria-label="Main">
+  <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#2f6bff"></rect><path d="M5 14h4l2-5 3 9 2-5h5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>PC health portal</span></div>
+  <nav class="snav" aria-label="Sections">
+    <a href="#overview" aria-label="Overview" title="Overview"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5" rx="1"></rect><rect x="9" y="2" width="5" height="5" rx="1"></rect><rect x="2" y="9" width="5" height="5" rx="1"></rect><rect x="9" y="9" width="5" height="5" rx="1"></rect></svg><span>Overview</span></a>
+    <a href="#issues" aria-label="Open issues" title="Open issues"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l6 11H2z"></path><path d="M8 6.5v3"></path><path d="M8 11.5v.01"></path></svg><span>Open issues</span><span class="cnt" id="nav-issues" hidden></span></a>
+    <a href="#compliance" aria-label="Compliance" title="Compliance"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8l5 2v4c0 3-2.2 5.2-5 6.4C5.2 13 3 10.8 3 7.8v-4z"></path><path d="M5.8 8l1.6 1.6L10.4 6.5"></path></svg><span>Compliance</span></a>
+    <a href="#endpoints" aria-label="Endpoints" title="Endpoints"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="8" rx="1.2"></rect><path d="M6 14h4M8 11v3"></path></svg><span>Endpoints</span></a>
+    <a href="#timeline-card" aria-label="Crashes and freezes" title="Crashes and freezes"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8h3l1.5-4 3 8 1.5-4h4"></path></svg><span>Crashes and freezes</span></a>
+    <a href="#trends" aria-label="Trends" title="Trends"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13l4-4 3 2 5-6"></path><path d="M10 5h4v4"></path></svg><span>Trends</span></a>
+    <a href="#review-card" aria-label="Software" title="Software"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="2"></rect><path d="M5.5 6h5M5.5 8h5M5.5 10h3"></path></svg><span>Software</span></a>
+    <button type="button" id="navReport" aria-label="Monthly report" title="Monthly report"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.8h5.5L12 4.3v9.9H4z"></path><path d="M6 8h4M6 10.5h4M6 5.5h2"></path></svg><span>Monthly report</span></button>
+  </nav>
+  <div class="side-foot"><span class="side-lbl">Signed in as</span><span class="me"></span></div>
+</aside>
+<div class="mainc">
+  <div class="band topbar"><div class="wrap">
     <div class="top">
       <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#2f6bff"></rect><path d="M5 14h4l2-5 3 9 2-5h5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>PC health portal</div>
       <div class="who">
         <select id="client" aria-label="Company" hidden></select>
-        <span class="me"></span>
         <button class="btn" id="reportBtn">Monthly report</button>
         <button class="btn" id="refresh">Refresh</button>
         <button class="btn signout">Sign out</button>
@@ -90,17 +135,38 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
 
   <div class="wrap" id="dash">
     <style>
-    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-top:-18px}
+    .ov{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;margin-top:20px}
+    @media (max-width:980px){.ov{grid-template-columns:1fr}}
+    .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .gcard{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+    .gauge{width:148px;height:148px;flex:none}
+    .gside{flex:1 1 240px}
+    .cats{display:flex;flex-direction:column;gap:7px}
+    .cat{display:grid;grid-template-columns:78px minmax(0,1fr) 42px;gap:10px;align-items:center;font-size:13px}
+    .cat i{display:block;height:8px;border-radius:99px;background:var(--line);overflow:hidden}.cat i em{display:block;height:100%;border-radius:99px;background:var(--c,var(--teal))}
+    .cat b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+    .sentline{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}.sentline b{color:var(--ink);font-size:15px}
     .kpi{border-top:3px solid var(--c)}.kpi span{color:var(--muted);font-size:13px;font-weight:500}
     .kpi b{display:block;font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin-top:4px;font-variant-numeric:tabular-nums}
     </style>
+    <section id="overview" class="ov">
+      <div class="card gcard">
+        <div class="gauge" id="gauge" aria-hidden="true"></div>
+        <div class="gside">
+          <h2 style="margin:0">Experience score</h2>
+          <p class="note" style="margin:2px 0 10px">Average DEX score of your endpoints today, out of 100. Below 60 needs attention; 80 and up is good.</p>
+          <span id="k-score" hidden></span>
+          <div class="cats" id="cats"></div>
+          <div class="sentline" id="sentline"></div>
+        </div>
+      </div>
     <div class="kpis">
-      <div class="card kpi" style="--c:var(--teal)" id="kpi-score"><span>DEX score, average of PCs</span><b id="k-score">–</b></div>
       <button type="button" class="card kpi kbtn" data-state="red" style="--c:var(--bad)"><span>Critical: act now</span><b id="k-red">–</b></button>
       <button type="button" class="card kpi kbtn" data-state="amber" style="--c:var(--warn)"><span>Important: watch</span><b id="k-amber">–</b></button>
       <button type="button" class="card kpi kbtn" data-state="offline" style="--c:var(--off)"><span>Offline over 30 min</span><b id="k-offline">–</b></button>
       <button type="button" class="card kpi kbtn" data-state="green" style="--c:var(--ok)"><span>Green: healthy</span><b id="k-green">–</b></button>
     </div>
+    </section>
     <style>
     .kbtn{font:inherit;color:inherit;text-align:left;cursor:pointer}
     .kbtn:hover{border-color:var(--c)}.kbtn[aria-expanded=true]{outline:2px solid var(--c);outline-offset:-1px}
@@ -318,7 +384,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin-top:6px}
     .legend span::before{content:"";display:inline-block;width:12px;height:3px;margin-right:6px;vertical-align:middle;background:var(--k)}
     </style>
-    <section>
+    <section id="trends">
       <h2>Trends</h2>
       <p class="note">The DEX score by day. Each PC's current CPU and memory use is on its card under Endpoints.</p>
       <div class="card"><h3 style="margin:0 0 2px;font-size:16px">DEX score and user rating</h3>
@@ -403,6 +469,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     </div>
     <article class="card rep" id="rep"></article>
   </div>
+</div>
 </div>
 
 <template id="tpl-pc">
@@ -538,6 +605,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     const hostSet = new Set(devs.map((d) => d.hostname));
     const cur = (data.scores.current || []).filter((x) => hostSet.has(x.hostname) && x.score !== null && x.score !== undefined);
     $('k-score').textContent = cur.length ? String(Math.round(cur.reduce((a, x) => a + x.score, 0) / cur.length)) : '–';
+    renderOverview(cur);
     drawTrend($('ch-score'), hostSet);
     const attn = devs.length - count('green');
     $('headline').textContent = !$('report-view').hidden ? 'Monthly report' : !devs.length ? 'No PCs have checked in yet' : attn ? `${attn} of ${devs.length} PCs need attention` : `All ${devs.length} PCs are healthy`;
@@ -1073,10 +1141,49 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
   }
 
   const openGroups = new Set();
+  function renderOverview(cur) {
+    const g = $('gauge'); g.replaceChildren();
+    const avg = cur.length ? Math.round(cur.reduce((a, x) => a + x.score, 0) / cur.length) : null;
+    const col = avg === null ? 'var(--off)' : avg >= 80 ? 'var(--ok)' : avg >= 60 ? 'var(--warn)' : 'var(--bad)';
+    const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 148 148'); svg.setAttribute('width', '148'); svg.setAttribute('height', '148');
+    const r = 62, C = 2 * Math.PI * r;
+    const mk = (tag, a) => { const n = document.createElementNS(ns, tag); for (const k in a) n.setAttribute(k, a[k]); svg.append(n); return n; };
+    mk('circle', {cx: 74, cy: 74, r, fill: 'none', stroke: 'var(--line)', 'stroke-width': 12});
+    if (avg !== null) mk('circle', {cx: 74, cy: 74, r, fill: 'none', stroke: col, 'stroke-width': 12, 'stroke-linecap': 'round', 'stroke-dasharray': `${C * avg / 100} ${C}`, transform: 'rotate(-90 74 74)'});
+    const t = mk('text', {x: 74, y: 80, 'text-anchor': 'middle', 'font-size': 38, 'font-weight': 700, fill: 'var(--ink)'}); t.textContent = avg === null ? '–' : String(avg);
+    const u = mk('text', {x: 74, y: 100, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--muted)'}); u.textContent = avg === null ? 'no score yet' : avg >= 80 ? 'Good' : avg >= 60 ? 'Fair' : 'Needs attention';
+    g.append(svg);
+    const cats = $('cats'); cats.replaceChildren();
+    for (const [k, label, max] of [['stability', 'Stability', 35], ['speed', 'Speed', 25], ['health', 'Health', 20], ['security', 'Security', 20]]) {
+      const vals = cur.map((x) => Number(x[k])).filter((v) => !isNaN(v));
+      const pct = vals.length ? Math.round(vals.reduce((a, v) => a + v, 0) / vals.length / max * 100) : null;
+      const row = el('div', 'cat'); const bar = el('i'); const fill = el('em');
+      if (pct !== null) { fill.style.width = pct + '%'; fill.style.setProperty('--c', pct >= 80 ? 'var(--ok)' : pct >= 60 ? 'var(--warn)' : 'var(--bad)'); }
+      bar.append(fill); row.append(el('span', '', label), bar, el('b', '', pct === null ? '–' : pct + '%')); cats.append(row);
+    }
+    const sl = $('sentline'); sl.replaceChildren();
+    const tm = data.sentiment && data.sentiment.this_month;
+    if (tm && tm.n) { sl.append('User sentiment this month: ', el('b', '', `${tm.avg} / 5`), ` from ${tm.n} answer${tm.n === 1 ? '' : 's'}`); }
+    else sl.append('User sentiment: no ratings yet this month.');
+  }
+
+  // Side navigation: highlight the section in view; jump back from the report view.
+  const navLinks = [...document.querySelectorAll('.snav a')];
+  for (const a of navLinks) a.addEventListener('click', () => { if (!$('report-view').hidden) showReport(false); });
+  $('navReport').addEventListener('click', () => showReport(true));
+  const markNav = () => {
+    let cur = navLinks[0];
+    for (const a of navLinks) { const sec = document.querySelector(a.getAttribute('href')); if (sec && sec.getBoundingClientRect().top < 140) cur = a; }
+    for (const a of navLinks) a.classList.toggle('on', a === cur && $('report-view').hidden);
+  };
+  addEventListener('scroll', markNav, {passive: true});
+
   function renderIssues() {
     const c = $('client').value;
     const list = (data.issues || []).filter((i) => !c || i.client === c);
     const box = $('iss-list'); box.replaceChildren();
+    { const n = list.length, b = $('nav-issues'); b.hidden = !n; b.textContent = String(n); }
     $('iss-count').textContent = list.length ? `${list.length} on ${new Set(list.map((i) => i.hostname)).size} PC${new Set(list.map((i) => i.hostname)).size > 1 ? 's' : ''}` : '';
     if (!list.length) { box.append(el('p', 'empty', 'No open issues. Everything the agents check is fine right now.')); return; }
     const now = Date.now();
