@@ -1709,7 +1709,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       for (const e of evs) {
         const dot = mk('circle', {cx: X(+new Date(e.at)), cy: 17, r: 6, fill: colour[e.kind] || 'var(--off)', 'fill-opacity': 0.85, tabindex: 0});
         const text = `${fmt(e.at)} · ${d.hostname} · ${e.app || 'Unknown app'} ${label[e.kind] || e.kind}${e.detail ? ' (' + e.detail + ')' : ''}` +
-          (e.meaning ? `\nWhat it means: ${e.meaning}.` + (e.hint ? ` Where to start: ${e.hint}.` : '') : '');
+          (e.meaning ? `\nWhat it means: ${e.meaning}.` : '');
         const ttl = mk('title', {}); ttl.textContent = text; dot.append(ttl);
         const showIt = () => { $('tl-detail').textContent = text; };
         dot.addEventListener('click', showIt); dot.addEventListener('focus', showIt); dot.addEventListener('mouseenter', showIt);
