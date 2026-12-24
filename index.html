@@ -334,11 +334,6 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       <div class="bars" id="stability"></div>
     </section>
 
-    <section class="card">
-      <h2>Alert history, last 7 days</h2>
-      <p class="note">Problems are listed when they start and when they clear; crashes and blue screens each time they happen.</p>
-      <div class="scroll"><table class="stack"><thead><tr><th>When</th><th>PC</th><th>Change</th><th>Alert</th></tr></thead><tbody id="alerts"></tbody></table></div>
-    </section>
 
     <section class="card" id="review-card">
       <details id="review">
@@ -547,7 +542,6 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     }
     const hosts = new Set(devs.map((d) => d.hostname));
     renderStability();
-    renderAlerts(data.alerts.filter((a) => !c || a.client === c));
     renderTimeline();
     renderReview();
     renderCompliance();
