@@ -309,8 +309,8 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     <section>
       <h2>Trends</h2>
       <p class="note">The DEX score by day. Each PC's current CPU and memory use is on its card under Endpoints.</p>
-      <div class="card"><h3 style="margin:0 0 2px;font-size:16px">DEX score, last 30 days</h3>
-        <p class="note" style="margin:0 0 6px">Saved once a day per PC. Stability counts 35, speed 25, health 20, security 20.</p>
+      <div class="card"><h3 style="margin:0 0 2px;font-size:16px">DEX score and user rating</h3>
+        <p class="note" style="margin:0 0 6px">Solid line: average DEX score of your endpoints, by day (left axis, 0 to 100). Dashed line: average rating users gave in the monthly pop-up, by week (right axis, 1 to 5). A rating of 4 sits at the same height as a score of 80, so you can see when they drift apart.</p>
         <div class="chart" id="ch-score"></div></div>
     </section>
 
@@ -496,11 +496,11 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
   async function load() {
     $('refresh').disabled = true;
     try {
-      const [devices, alerts, trend, stability, devsw, events, scores, compliance, issues] = await Promise.all(
+      const [devices, alerts, trend, stability, devsw, events, scores, compliance, issues, sentiment] = await Promise.all(
         [rpc('portal_devices'), rpc('portal_alerts', {p_days: 7}), rpc('portal_trend'), rpc('portal_stability'),
          rpc('portal_device_software'), rpc('portal_events', {p_days: tlDays}), rpc('portal_scores', {p_days: 30}), rpc('portal_compliance'),
-         rpc('portal_issues')]);
-      data = {devices, alerts, trend, stability, devsw, events, scores, compliance, issues};
+         rpc('portal_issues'), rpc('portal_sentiment', {p_days: 35})]);
+      data = {devices, alerts, trend, stability, devsw, events, scores, compliance, issues, sentiment};
       $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
       render();
     } catch (e) {
@@ -526,12 +526,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     const hostSet = new Set(devs.map((d) => d.hostname));
     const cur = (data.scores.current || []).filter((x) => hostSet.has(x.hostname) && x.score !== null && x.score !== undefined);
     $('k-score').textContent = cur.length ? String(Math.round(cur.reduce((a, x) => a + x.score, 0) / cur.length)) : '–';
-    const hist = (data.scores.history || []).filter((x) => hostSet.has(x.hostname)).map((x) => ({hostname: x.hostname, hour: x.day + 'T12:00:00+08:00', score: x.score}));
-    if (new Set(hist.map((x) => x.hostname)).size > 1) {
-      const days = [...new Set(hist.map((x) => x.hour))];
-      for (const d of days) { const v = hist.filter((x) => x.hour === d); hist.push({hostname: 'Average', hour: d, score: Math.round(v.reduce((a, x) => a + x.score, 0) / v.length)}); }
-    }
-    drawChart($('ch-score'), 'score', 'DEX score', hist, {dates: true, unit: '', empty: 'The first daily score is saved within the hour.'});
+    drawTrend($('ch-score'), hostSet);
     const attn = devs.length - count('green');
     $('headline').textContent = !$('report-view').hidden ? 'Monthly report' : !devs.length ? 'No PCs have checked in yet' : attn ? `${attn} of ${devs.length} PCs need attention` : `All ${devs.length} PCs are healthy`;
     renderCards(devs);
@@ -647,6 +642,54 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       q.addEventListener('input', fill); fill();
       box.append(card);
     }
+  }
+
+  function drawTrend(box, hostSet) {
+    box.replaceChildren();
+    const byDay = new Map();
+    for (const x of (data.scores.history || [])) {
+      if (!hostSet.has(x.hostname) || x.score === null || x.score === undefined) continue;
+      if (!byDay.has(x.day)) byDay.set(x.day, []); byDay.get(x.day).push(Number(x.score));
+    }
+    const dex = [...byDay.entries()].map(([d, v]) => ({t: +new Date(d + 'T12:00:00+08:00'), v: Math.round(v.reduce((a, b) => a + b, 0) / v.length)})).sort((a, b) => a.t - b.t);
+    const sent = ((data.sentiment && data.sentiment.weeks) || []).map((w) => ({t: +new Date(w.week + 'T12:00:00+08:00') + 3 * 86400e3, v: Number(w.avg) * 20, raw: Number(w.avg), n: w.n})).filter((p) => p.t <= Date.now() + 86400e3);
+    if (!dex.length && !sent.length) { box.append(el('p', 'empty', 'The first daily score is saved within the hour.')); return; }
+    const all = [...dex, ...sent];
+    let t0 = Math.min(...all.map((p) => p.t)), t1 = Math.max(...all.map((p) => p.t), Date.now());
+    if (t0 === t1) { t0 -= 86400e3; t1 += 86400e3; }
+    const W = Math.max(280, box.clientWidth || 500), H = 220, m = {t: 10, r: 34, b: 26, l: 38};
+    const X = (t) => m.l + ((t - t0) / (t1 - t0)) * (W - m.l - m.r);
+    const Y = (v) => m.t + (1 - v / 100) * (H - m.t - m.b);
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Average DEX score by day and average user rating by week');
+    const add = (tag, attrs, text) => { const n = document.createElementNS(ns, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text !== undefined) n.textContent = text; svg.append(n); return n; };
+    for (const v of [0, 20, 40, 60, 80, 100]) {
+      add('line', {x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: 'var(--line)'});
+      if (v % 50 === 0) add('text', {x: m.l - 6, y: Y(v) + 4, 'text-anchor': 'end'}, String(v));
+      if (v) add('text', {x: W - m.r + 6, y: Y(v) + 4, fill: '#8a4fbf'}, String(v / 20));
+    }
+    const nT = Math.max(2, Math.min(6, Math.floor((W - m.l) / 90)));
+    for (let i = 0; i <= nT; i++) {
+      const t = t0 + (i / nT) * (t1 - t0), x = X(t);
+      add('text', {x, y: H - 7, 'text-anchor': i === 0 ? 'start' : i === nT ? 'end' : 'middle'}, new Date(t).toLocaleDateString(undefined, {day: 'numeric', month: 'short'}));
+    }
+    if (dex.length) {
+      add('polyline', {points: dex.map((p) => `${X(p.t)},${Y(p.v)}`).join(' '), fill: 'none', stroke: '#0d7680', 'stroke-width': 2.5});
+      for (const p of dex) { const c = add('circle', {cx: X(p.t), cy: Y(p.v), r: dex.length === 1 ? 4 : 2.5, fill: '#0d7680'}); c.append(Object.assign(document.createElementNS(ns, 'title'), {textContent: `${new Date(p.t).toLocaleDateString()}: average DEX score ${p.v}`})); }
+    }
+    if (sent.length) {
+      add('polyline', {points: sent.map((p) => `${X(p.t)},${Y(p.v)}`).join(' '), fill: 'none', stroke: '#8a4fbf', 'stroke-width': 2.5, 'stroke-dasharray': '7 5'});
+      for (const p of sent) { const c = add('circle', {cx: X(p.t), cy: Y(p.v), r: 4.5, fill: 'var(--panel)', stroke: '#8a4fbf', 'stroke-width': 2.5}); c.append(Object.assign(document.createElementNS(ns, 'title'), {textContent: `Week of ${new Date(p.t - 3 * 86400e3).toLocaleDateString()}: user rating ${p.raw.toFixed(1)} / 5 from ${p.n} answer${p.n === 1 ? '' : 's'}`})); }
+    }
+    box.append(svg);
+    const lg = el('div', 'legend');
+    const a = el('span', '', 'Average DEX score'); a.style.setProperty('--k', '#0d7680');
+    const b = el('span', '', 'User rating, 1 to 5'); b.style.setProperty('--k', '#8a4fbf');
+    lg.append(a, b); box.append(lg);
+    const tm = data.sentiment && data.sentiment.this_month, lm = data.sentiment && data.sentiment.last_month;
+    if (tm && tm.n) box.append(el('p', 'note', `User rating this month: ${tm.avg} / 5 from ${tm.n} answer${tm.n === 1 ? '' : 's'}` + (lm && lm.n ? ` (last month ${lm.avg}).` : '.')));
   }
 
   function drawChart(box, metric, label, rows, opts = {}) {
