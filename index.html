@@ -46,6 +46,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
 #app:not([hidden]){display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
 .side{position:sticky;top:0;height:100vh;background:#0f1c2e;color:#c3cddb;display:flex;flex-direction:column;gap:22px;padding:18px 12px;border-right:1px solid #1e2d44}
 .side .brand{padding:2px 8px}
+[hidden]{display:none!important}
 .snav{display:flex;flex-direction:column;gap:2px}
 .snav a,.snav button{display:flex;align-items:center;gap:10px;padding:9px 10px;min-height:40px;border-radius:8px;color:#c3cddb;text-decoration:none;font:inherit;font-size:14px;font-weight:500;background:none;border:0;cursor:pointer;text-align:left;width:100%}
 .snav a:hover,.snav button:hover{background:rgba(255,255,255,.06);color:#fff}
@@ -123,6 +124,8 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     <span class="sgrp">Inventory</span>
     <a href="#endpoints" aria-label="Endpoints" title="Endpoints"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="8" rx="1.2"></rect><path d="M6 14h4M8 11v3"></path></svg><span>Endpoints</span></a>
     <a href="#review-card" aria-label="Software" title="Software"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="2"></rect><path d="M5.5 6h5M5.5 8h5M5.5 10h3"></path></svg><span>Software</span></a>
+    <span class="sgrp admin-only" hidden>Admin</span>
+    <a href="#settings" class="admin-only" hidden aria-label="Settings" title="Settings"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"></circle><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"></path></svg><span>Settings</span></a>
     <span class="sgrp">Reports</span>
     <button type="button" id="navReport" aria-label="Monthly report" title="Monthly report"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.8h5.5L12 4.3v9.9H4z"></path><path d="M6 8h4M6 10.5h4M6 5.5h2"></path></svg><span>Monthly report</span></button>
   </nav>
@@ -323,6 +326,50 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
         <div class="scroll"><table class="stack"><thead><tr><th>App</th><th>PC</th><th>Version</th><th>Why</th></tr></thead><tbody id="review-rows"></tbody></table></div>
       </details>
     </section>
+    <style>
+    .setc h3{margin:0 0 4px;font-size:16px}
+    .setrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+    .setrow input[type=file]{font:inherit;font-size:14px;max-width:100%}
+    .wsum{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+    .wprev td.chg{color:var(--ink);font-weight:500}
+    .wprev td.old{color:var(--muted);text-decoration:line-through}
+    .wmsg{min-height:1.4em;font-size:14px}
+    .wmsg.err{color:var(--bad)}.wmsg.ok{color:var(--ok)}
+    .linkbtn{border:0;background:none;padding:0 0 0 6px;color:var(--teal);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline}
+    #wdlg form{display:grid;gap:10px;min-width:min(90vw,360px)}
+    #wdlg label{font-size:14px;font-weight:500;display:grid;gap:4px}
+    #wdlg input{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+    </style>
+    <section id="settings" hidden>
+      <h2>Settings</h2>
+      <p class="note">Only administrators see this page.</p>
+      <div class="card setc">
+        <h3>Warranty dates</h3>
+        <p class="note">Download the sheet: every PC is listed with its name, serial and model, plus any dates already saved. Fill in the purchase date and warranty end (as 2027-03-31 or 31/03/2027), then upload it. You see what will change before anything is saved. Rows are matched by company and PC name, so a PC with a placeholder serial still matches.</p>
+        <div class="setrow">
+          <button type="button" class="btn primary" id="w-dl">Download warranty sheet</button>
+          <label class="btn" for="w-file" style="cursor:pointer">Upload filled sheet</label>
+          <input type="file" id="w-file" accept=".xlsx,.xls,.csv" hidden>
+        </div>
+        <p class="wmsg" id="w-msg" role="status"></p>
+        <div id="w-prev" hidden>
+          <div class="wsum" id="w-sum"></div>
+          <div class="scroll"><table class="stack wprev"><thead><tr><th>Company</th><th>PC</th><th>Purchased</th><th>Warranty end</th><th>Vendor</th></tr></thead><tbody id="w-rows"></tbody></table></div>
+          <div class="setrow"><button type="button" class="btn primary" id="w-save">Save changes</button><button type="button" class="btn" id="w-cancel">Cancel</button></div>
+        </div>
+      </div>
+    </section>
+    <dialog id="wdlg" aria-labelledby="wdlg-h">
+      <form id="wform" method="dialog">
+        <h2 id="wdlg-h" style="margin:0;font-size:18px">Warranty</h2>
+        <p class="note" id="wdlg-sub" style="margin:0"></p>
+        <label>Purchase date<input type="date" id="wf-pd"></label>
+        <label>Warranty end<input type="date" id="wf-we"></label>
+        <label>Vendor<input type="text" id="wf-v" maxlength="100" placeholder="e.g. Dell"></label>
+        <p class="wmsg" id="wf-msg" role="status"></p>
+        <div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="btn" id="wf-cancel">Cancel</button><button type="submit" class="btn primary" id="wf-save">Save</button></div>
+      </form>
+    </dialog>
     <dialog id="fixdlg" aria-labelledby="fix-h">
       <form id="fixform">
         <h2 id="fix-h">Mark as fixed</h2>
@@ -553,7 +600,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     <details><summary>Hardware and security</summary><dl>
       <dt>Serial</dt><dd data-f="serial"></dd>
       <dt>Purchased</dt><dd data-f="w_purchase"></dd>
-      <dt>Warranty</dt><dd data-f="w_status"></dd>
+      <dt>Warranty</dt><dd><span data-f="w_status"></span><button type="button" class="linkbtn w-edit admin-only" hidden>Edit</button></dd>
       <dt>Processor</dt><dd data-f="cpu"></dd>
       <dt>Memory</dt><dd><span data-f="ram_gb"></span> GB</dd>
       <dt>Drives</dt><dd data-f="drives"></dd>
@@ -629,7 +676,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     if (!session) { screens('signin'); return; }
     for (const s of document.querySelectorAll('.me')) s.textContent = session.user.email || '';
     let me;
-    try { me = await rpc('portal_me'); ME = me; } catch (e) { screens('noaccess'); return; }
+    try { me = await rpc('portal_me'); ME = me; for (const x of document.querySelectorAll('.admin-only')) x.hidden = !me.admin; } catch (e) { screens('noaccess'); return; }
     if (!me.clients || !me.clients.length) { screens('noaccess'); return; }
     const sel = $('client');
     const dn = (c) => ((me.brands || []).find((b) => b.name === c) || {}).display_name || c;
@@ -785,6 +832,133 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     if (noW) b.append(el('p', 'note', `${noW} PC${noW === 1 ? ' has' : 's have'} no warranty dates recorded yet.`));
   }
 
+  // ---- Warranty: card edit dialog, and the sheet download / upload on Settings (admins only).
+  let wFor = null;
+  function openWarranty(d) {
+    const w = (data.warranty || []).find((x) => x.hostname === d.hostname) || {};
+    wFor = d;
+    $('wdlg-sub').textContent = `${d.hostname} · ${((ME && ME.brands) || []).find((b) => b.name === d.client)?.display_name || d.client}`;
+    $('wf-pd').value = w.purchase_date || ''; $('wf-we').value = w.warranty_end || ''; $('wf-v').value = w.vendor || (d.model || '').split(' ')[0] || '';
+    $('wf-msg').textContent = ''; $('wf-msg').className = 'wmsg';
+    $('wdlg').showModal();
+  }
+  $('wf-cancel').addEventListener('click', () => $('wdlg').close());
+  $('wform').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!wFor) return;
+    const pd = $('wf-pd').value, we = $('wf-we').value;
+    if (pd && we && we < pd) { $('wf-msg').textContent = 'Warranty end is before the purchase date.'; $('wf-msg').className = 'wmsg err'; return; }
+    $('wf-save').disabled = true;
+    try {
+      await rpc('portal_warranty_save', {p_rows: [{client: wFor.client, hostname: wFor.hostname, purchase_date: pd, warranty_end: we, vendor: $('wf-v').value}]});
+      data.warranty = await rpc('portal_warranty');
+      $('wdlg').close(); render();
+    } catch (err) { $('wf-msg').textContent = 'Could not save: ' + err.message; $('wf-msg').className = 'wmsg err'; }
+    finally { $('wf-save').disabled = false; }
+  });
+
+  let XLSXlib = null;
+  async function loadXlsx() {
+    if (XLSXlib) return XLSXlib;
+    await new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = 'vendor/xlsx.full.min.js'; sc.onload = ok; sc.onerror = () => bad(new Error('Could not load the spreadsheet tool')); document.head.append(sc); });
+    XLSXlib = window.XLSX; return XLSXlib;
+  }
+  const WCOLS = ['Company', 'PC name', 'Serial', 'Manufacturer', 'Model', 'Purchase date', 'Warranty end', 'Vendor', 'Note'];
+  const dispName = (c) => (((ME && ME.brands) || []).find((b) => b.name === c) || {}).display_name || c;
+  $('w-dl').addEventListener('click', async () => {
+    const msg = $('w-msg'); msg.className = 'wmsg'; msg.textContent = 'Preparing the sheet…';
+    try {
+      const X = await loadXlsx();
+      const c = $('client').value;
+      const rows = (data.warranty || []).filter((w) => !c || w.client === c).map((w) => [dispName(w.client), w.hostname, w.serial || '', w.manufacturer || '', w.model || '', w.purchase_date || '', w.warranty_end || '', w.vendor || '', w.note || '']);
+      const ws = X.utils.aoa_to_sheet([WCOLS, ...rows]);
+      ws['!cols'] = [{wch: 26}, {wch: 18}, {wch: 20}, {wch: 14}, {wch: 26}, {wch: 14}, {wch: 14}, {wch: 12}, {wch: 30}];
+      const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Warranty');
+      const help = X.utils.aoa_to_sheet([['How to fill this in'], ['Only Purchase date, Warranty end, Vendor and Note are read back. Leave the other columns as they are.'], ['Dates as 2027-03-31 or 31/03/2027. Leave a date blank to clear it.'], ['Then upload the file on the Settings page of the portal.']]);
+      help['!cols'] = [{wch: 100}]; X.utils.book_append_sheet(wb, help, 'Read me');
+      X.writeFile(wb, `Pulse warranty sheet ${c ? dispName(c) + ' ' : ''}${new Date().toISOString().slice(0, 10)}.xlsx`);
+      msg.textContent = `Downloaded ${rows.length} PC${rows.length === 1 ? '' : 's'}.`;
+    } catch (err) { msg.className = 'wmsg err'; msg.textContent = err.message; }
+  });
+
+  // Dates from Excel arrive as Date objects, serial numbers or text; read them all as YYYY-MM-DD (day first for text, as in Singapore).
+  function normDate(v) {
+    if (v === null || v === undefined || v === '') return {ok: true, v: ''};
+    if (v instanceof Date && !isNaN(v)) return {ok: true, v: `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`};
+    if (typeof v === 'number') { const d = new Date(Math.round((v - 25569) * 86400e3)); return {ok: true, v: d.toISOString().slice(0, 10)}; }
+    const t = String(v).trim(); let m;
+    if ((m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return okYmd(+m[1], +m[2], +m[3]);
+    if ((m = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/))) return okYmd(+m[3], +m[2], +m[1]);
+    const mon = {jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12};
+    if ((m = t.match(/^(\d{1,2})[ -]([A-Za-z]{3})[A-Za-z]*[ -,]*(\d{4})$/)) && mon[m[2].toLowerCase()]) return okYmd(+m[3], mon[m[2].toLowerCase()], +m[1]);
+    return {ok: false, v: t};
+  }
+  function okYmd(y, mo, d) {
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return {ok: false, v: `${d}/${mo}/${y}`};
+    return {ok: true, v: dt.toISOString().slice(0, 10)};
+  }
+
+  let wPending = [];
+  $('w-file').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const msg = $('w-msg'); msg.className = 'wmsg'; msg.textContent = 'Reading ' + f.name + '…'; $('w-prev').hidden = true;
+    try {
+      const X = await loadXlsx();
+      const wb = X.read(await f.arrayBuffer(), {cellDates: true});
+      const ws = wb.Sheets[wb.SheetNames.includes('Warranty') ? 'Warranty' : wb.SheetNames[0]];
+      const raw = X.utils.sheet_to_json(ws, {defval: '', raw: true});
+      if (!raw.length) throw new Error('The sheet has no rows.');
+      const key = (o, names) => { const k = Object.keys(o).find((x) => names.includes(x.trim().toLowerCase())); return k === undefined ? '' : o[k]; };
+      const known = data.warranty || [];
+      const badSerial = /^(system serial number|to be filled by o\.?e\.?m\.?|default string|none|0+|)$/i;
+      const res = {changed: [], same: 0, notFound: [], bad: []};
+      for (const o of raw) {
+        const host = String(key(o, ['pc name', 'pc', 'hostname', 'computer'])).trim();
+        const comp = String(key(o, ['company', 'client'])).trim();
+        const serial = String(key(o, ['serial', 'serial number'])).trim();
+        if (!host && !serial) continue;
+        let w = known.find((k) => k.hostname.toLowerCase() === host.toLowerCase() && (!comp || dispName(k.client) === comp || k.client === comp));
+        if (!w && serial && !badSerial.test(serial)) w = known.find((k) => (k.serial || '').toLowerCase() === serial.toLowerCase());
+        if (!w) { res.notFound.push(host || serial); continue; }
+        const pd = normDate(key(o, ['purchase date', 'purchased'])), we = normDate(key(o, ['warranty end', 'warranty end date', 'warranty']));
+        if (!pd.ok || !we.ok) { res.bad.push(`${w.hostname}: date "${!pd.ok ? pd.v : we.v}" not understood`); continue; }
+        if (pd.v && we.v && we.v < pd.v) { res.bad.push(`${w.hostname}: warranty end is before the purchase date`); continue; }
+        const vendor = String(key(o, ['vendor'])).trim(), note = String(key(o, ['note', 'notes'])).trim();
+        const same = (w.purchase_date || '') === pd.v && (w.warranty_end || '') === we.v && (w.vendor || '') === vendor && (w.note || '') === note;
+        if (same) { res.same++; continue; }
+        res.changed.push({w, row: {client: w.client, hostname: w.hostname, purchase_date: pd.v, warranty_end: we.v, vendor, note}});
+      }
+      wPending = res.changed.map((x) => x.row);
+      const sum = $('w-sum'); sum.replaceChildren(
+        el('span', 'st ' + (res.changed.length ? 'amber' : 'green'), `${res.changed.length} to update`),
+        el('span', 'st green', `${res.same} unchanged`));
+      if (res.notFound.length) sum.append(el('span', 'st red', `${res.notFound.length} not matched`));
+      if (res.bad.length) sum.append(el('span', 'st red', `${res.bad.length} with errors`));
+      const tb = $('w-rows'); tb.replaceChildren();
+      const cell = (oldv, newv) => { const td = el('td'); if ((oldv || '') === (newv || '')) td.textContent = newv || '–'; else { td.className = 'chg'; td.textContent = newv || '(cleared)'; if (oldv) { td.append(' '); const o = el('span', 'old', oldv); o.style.textDecoration = 'line-through'; o.style.color = 'var(--muted)'; td.append(o); } } return td; };
+      for (const {w, row} of res.changed) { const tr = el('tr'); tr.append(el('td', '', dispName(w.client)), el('td', '', w.hostname), cell(w.purchase_date, row.purchase_date), cell(w.warranty_end, row.warranty_end), cell(w.vendor, row.vendor)); tb.append(tr); }
+      const extra = [...res.notFound.map((h) => `Not matched to any PC: ${h}`), ...res.bad];
+      for (const t of extra) { const tr = el('tr'); const td = el('td', 'empty', t); td.colSpan = 5; td.style.color = 'var(--bad)'; tr.append(td); tb.append(tr); }
+      if (!res.changed.length && !extra.length) { const tr = el('tr'); const td = el('td', 'empty', 'Nothing to change: the sheet matches what is saved.'); td.colSpan = 5; tr.append(td); tb.append(tr); }
+      $('w-save').disabled = !wPending.length;
+      $('w-save').textContent = wPending.length ? `Save ${wPending.length} change${wPending.length === 1 ? '' : 's'}` : 'Save changes';
+      $('w-prev').hidden = false; msg.textContent = `Read ${raw.length} row${raw.length === 1 ? '' : 's'} from ${f.name}. Check the changes below, then save.`;
+    } catch (err) { msg.className = 'wmsg err'; msg.textContent = 'Could not read the file: ' + err.message; }
+  });
+  $('w-cancel').addEventListener('click', () => { wPending = []; $('w-prev').hidden = true; $('w-msg').textContent = 'Upload cancelled. Nothing was saved.'; $('w-msg').className = 'wmsg'; });
+  $('w-save').addEventListener('click', async () => {
+    if (!wPending.length) return;
+    const msg = $('w-msg'); $('w-save').disabled = true; msg.className = 'wmsg'; msg.textContent = 'Saving…';
+    try {
+      const r = await rpc('portal_warranty_save', {p_rows: wPending});
+      data.warranty = await rpc('portal_warranty');
+      wPending = []; $('w-prev').hidden = true;
+      msg.className = 'wmsg ok'; msg.textContent = `Saved warranty dates for ${r.saved} PC${r.saved === 1 ? '' : 's'}.` + ((r.not_found || []).length ? ` Not found: ${r.not_found.join(', ')}.` : '');
+      render();
+    } catch (err) { msg.className = 'wmsg err'; msg.textContent = 'Could not save: ' + err.message; $('w-save').disabled = false; }
+  });
+
   function goComp(kind, f) {
     compState[kind].f = f; $('comp-' + kind).open = true;
     go('compliance', () => { const card = $('comp-' + kind); renderCompliance(); card.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
@@ -848,6 +1022,8 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
         w_purchase: wInfo(d.hostname).purchase, w_status: wInfo(d.hostname).status
       });
       for (const s of card.querySelectorAll('[data-f]')) s.textContent = show(v[s.dataset.f]);
+      const we = card.querySelector('.w-edit'); we.hidden = !(ME && ME.admin);
+      we.addEventListener('click', () => openWarranty(d));
       card.querySelector('.pill').textContent = {red: 'Critical', amber: 'Important', green: 'Healthy', offline: 'Offline'}[d.state] || show(d.state);
       for (const m of card.querySelectorAll('[data-m]')) {
         const p = Number(v[m.dataset.m]); if (!Number.isFinite(p)) continue;
@@ -1484,13 +1660,13 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
 
   // Pages: each side-menu item shows only its own page. The address (#issues, #perf...) keeps the page on refresh and Back.
   const PAGES = {overview: ['overview', 'ov-prev'], issues: ['issues'], perf: ['perf'], 'timeline-card': ['timeline-card', 'stab-card'],
-                 trends: ['trends'], compliance: ['compliance'], endpoints: ['endpoints'], 'review-card': ['review-card']};
+                 trends: ['trends'], compliance: ['compliance'], endpoints: ['endpoints'], 'review-card': ['review-card'], settings: ['settings']};
   const ALL_PAGE_IDS = Object.values(PAGES).flat();
   const navLinks = [...document.querySelectorAll('.snav a')];
   let afterRoute = null;
   function route() {
     let page = location.hash.slice(1);
-    if (!PAGES[page]) page = 'overview';
+    if (!PAGES[page] || (page === 'settings' && !(ME && ME.admin))) page = 'overview';
     if (!$('report-view').hidden) { $('dash').hidden = false; $('report-view').hidden = true; renderBrand(); }
     for (const id of ALL_PAGE_IDS) { const el2 = $(id); if (el2) el2.hidden = !PAGES[page].includes(id); }
     for (const a of navLinks) a.classList.toggle('on', a.getAttribute('href') === '#' + page);
