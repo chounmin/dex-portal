@@ -379,7 +379,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       <p class="note">Only administrators see this page.</p>
       <div class="card setc" id="alerts-card">
         <h3>Telegram alerts</h3>
-        <p class="note" id="al-policy" style="margin:0">Loading…</p>
+        <div class="note" id="al-policy" style="margin:0">Loading…</div>
       </div>
       <div class="card setc" id="clients-card" style="margin-top:12px">
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h3>Clients</h3><button type="button" class="btn primary" id="cl-new">New client</button></div>
@@ -1046,7 +1046,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       const names = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], days = (a.office_days || []).slice().sort();
       const dayTxt = days.join(',') === '1,2,3,4,5' ? 'Monday to Friday' : days.map((d) => names[d]).join(', ');
       p.replaceChildren();
-      const ul = el('ul', 'rsn');
+      const ul = el('ul', 'rsn'); ul.style.fontSize = '14px'; ul.style.color = 'var(--ink)'; ul.style.display = 'grid'; ul.style.gap = '4px';
       ul.append(el('li', '', 'Critical alerts go out at once, any time of day or night.'),
         el('li', '', `Important alerts go out at once during office hours (${dayTxt}, ${a.office_start} to ${a.office_end} Singapore time).`),
         el('li', '', `Outside office hours, important alerts are held for the morning summary, sent every day at ${a.summary_time}. It lists what came in overnight and everything still open, by client.`));
