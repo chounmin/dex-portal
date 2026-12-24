@@ -778,6 +778,13 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     }
   }
 
+  function gapFor() {
+    const brands = (ME && ME.brands) || [], c = $('client').value;
+    const b = c ? brands.find((x) => x.name === c) : brands.length === 1 ? brands[0] : null;
+    if (b) return Number(b.sentiment_gap) || 20;
+    const all = brands.map((x) => Number(x.sentiment_gap)).filter(Boolean);
+    return all.length ? Math.min(...all) : 20;
+  }
   function drawTrend(box, hostSet) {
     box.replaceChildren();
     box.style.position = 'relative';
@@ -796,8 +803,8 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     const sent = ((data.sentiment && data.sentiment.weeks) || []).map((w) => ({t: +new Date(w.week + 'T12:00:00+08:00') + 3 * 86400e3, v: Number(w.avg) * 20, raw: Number(w.avg), n: w.n, wk: +new Date(w.week + 'T12:00:00+08:00')})).filter((p) => p.t + 3 * 86400e3 >= winStart && p.t - 3 * 86400e3 < winEnd);
     if (!dex.length && !sent.length) { box.append(el('p', 'empty', 'The first daily score is saved within the hour.')); return; }
     const t0 = dayT(1) - 12 * 3600e3, t1 = dayT(lastDay) + 12 * 3600e3;
-    // Compare each weekly rating with that week's average DEX score; a gap over 20 points is flagged red.
-    const GAP = 20;
+    // Compare each weekly rating with that week's average DEX score; a gap over the client's threshold (tenants.sentiment_gap, default 20) is flagged red.
+    const GAP = gapFor();
     for (const p of sent) {
       const wk0 = p.t - 3 * 86400e3, inWk = dex.filter((d) => d.t >= wk0 && d.t < wk0 + 7 * 86400e3);
       p.dex = inWk.length ? Math.round(inWk.reduce((a, d) => a + d.v, 0) / inWk.length) : null;
