@@ -59,7 +59,8 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
 #app .band .top{display:contents}
 #app .band .brand{display:none}
 #app .band .who{grid-column:2;grid-row:1 / span 2;color:var(--muted)}
-#app #headline{grid-column:1;grid-row:1;margin:0;color:var(--ink);font-size:22px}
+#app #headline{grid-column:1;grid-row:1;margin:0;color:var(--ink);font-size:22px;display:flex;flex-direction:column;gap:2px}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--teal)}
 #app #updated{grid-column:1;grid-row:2;color:var(--muted);font-size:13px}
 #app .band .btn{background:var(--panel);color:var(--ink);border-color:var(--line)}
 #app .band .btn:hover{border-color:var(--muted);background:var(--panel)}
@@ -131,7 +132,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
         <button class="btn signout">Sign out</button>
       </div>
     </div>
-    <h1 id="headline">Loading your PCs…</h1>
+    <h1 id="headline"><span class="eyebrow" id="eyebrow">Digital Workplace Overview</span><span id="hname">Loading…</span></h1>
     <p class="lede" id="updated"></p>
   </div></div>
 
@@ -564,10 +565,11 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     if (!session) { screens('signin'); return; }
     for (const s of document.querySelectorAll('.me')) s.textContent = session.user.email || '';
     let me;
-    try { me = await rpc('portal_me'); } catch (e) { screens('noaccess'); return; }
+    try { me = await rpc('portal_me'); ME = me; } catch (e) { screens('noaccess'); return; }
     if (!me.clients || !me.clients.length) { screens('noaccess'); return; }
     const sel = $('client');
-    sel.replaceChildren(new Option(me.clients.length > 1 ? 'All companies' : me.clients[0], ''), ...(me.clients.length > 1 ? me.clients.map((c) => new Option(c, c)) : []));
+    const dn = (c) => ((me.brands || []).find((b) => b.name === c) || {}).display_name || c;
+    sel.replaceChildren(new Option(me.clients.length > 1 ? 'All companies' : dn(me.clients[0]), ''), ...(me.clients.length > 1 ? me.clients.map((c) => new Option(dn(c), c)) : []));
     sel.hidden = me.clients.length < 2;
     screens('app');
     await load();
@@ -582,7 +584,8 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
          rpc('portal_device_software'), rpc('portal_events', {p_days: tlDays}), rpc('portal_scores', {p_days: 30}), rpc('portal_compliance'),
          rpc('portal_issues'), rpc('portal_sentiment', {p_days: 31}), rpc('portal_week_events', {p_days: 35})]);
       data = {devices, alerts, trend, stability, devsw, events, scores, compliance, issues, sentiment, weekEvents};
-      $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
+      lastUpdated = 'Updated ' + new Date().toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
+      $('updated').textContent = (statusText ? statusText + ' · ' : '') + lastUpdated;
       render();
     } catch (e) {
       $('updated').textContent = 'Could not load: ' + e.message;
@@ -610,7 +613,10 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     renderOverview(cur);
     drawTrend($('ch-score'), hostSet);
     const attn = devs.length - count('green');
-    $('headline').textContent = !$('report-view').hidden ? 'Monthly report' : !devs.length ? 'No PCs have checked in yet' : attn ? `${attn} of ${devs.length} PCs need attention` : `All ${devs.length} PCs are healthy`;
+    renderBrand();
+    statusText = !devs.length ? 'No endpoints have checked in yet' : `${devs.length} endpoint${devs.length === 1 ? '' : 's'} monitored · ` + (attn ? `${attn} need${attn === 1 ? 's' : ''} attention` : 'all healthy');
+    if (!$('report-view').hidden) statusText = 'Monthly report';
+    $('updated').textContent = statusText + (lastUpdated ? ' · ' + lastUpdated : '');
     renderCards(devs);
     $('ep-count').textContent = `${devs.length} endpoint${devs.length === 1 ? '' : 's'}`;
     const epm = $('ep-mark'); epm.replaceChildren();
@@ -1143,6 +1149,18 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
   }
 
   const openGroups = new Set();
+  let ME = null, statusText = '', lastUpdated = '';
+  // The client's name heads the page (tenants.display_name, falls back to the client's name); Pulse branding stays in the side menu.
+  function renderBrand() {
+    const brands = (ME && ME.brands) || [];
+    const c = $('client').value;
+    const b = c ? brands.find((x) => x.name === c) : brands.length === 1 ? brands[0] : null;
+    const name = b ? b.display_name : (c || (ME && ME.clients && ME.clients.length === 1 ? ME.clients[0] : 'All companies'));
+    $('hname').textContent = name;
+    $('eyebrow').textContent = $('report-view').hidden ? 'Digital Workplace Overview' : 'Monthly report';
+    document.title = name + ' · Pulse Digital Experience';
+  }
+
   function renderOverview(cur) {
     const g = $('gauge'); g.replaceChildren();
     const avg = cur.length ? Math.round(cur.reduce((a, x) => a + x.score, 0) / cur.length) : null;
@@ -1268,7 +1286,8 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
   })();
   function showReport(on) {
     $('dash').hidden = on; $('report-view').hidden = !on;
-    if (on) $('headline').textContent = 'Monthly report';
+    if (on) $('updated').textContent = 'Monthly report' + (lastUpdated ? ' · ' + lastUpdated : '');
+    renderBrand();
     if (on) loadReport(); else render();
     scrollTo(0, 0);
   }
@@ -1288,7 +1307,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     const t = r.this || {}, l = r.last || {};
     const monthName = new Date(r.month + 'T00:00:00').toLocaleDateString(undefined, {month: 'long', year: 'numeric'});
     const head = el('div', 'rep-head');
-    head.append(el('b', '', 'Pulse Digital Experience · Monthly report · ' + (r.clients || []).join(', ')), el('span', '', monthName + ' · ' + r.pcs + (r.pcs === 1 ? ' PC' : ' PCs')));
+    head.append(el('b', '', 'Pulse Digital Experience · Monthly report · ' + (r.clients || []).map((c) => (((ME && ME.brands) || []).find((b) => b.name === c) || {}).display_name || c).join(', ')), el('span', '', monthName + ' · ' + r.pcs + (r.pcs === 1 ? ' PC' : ' PCs')));
     box.append(head, el('h2', 'rep-h', 'Problems found and fixed'));
     const n = (r.fixes || []).length;
     const open = r.still_open ? ` ${r.still_open} still open.` : '';
