@@ -1704,6 +1704,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     if (location.hash === '#' + page) route(); else location.hash = page;
   }
   addEventListener('hashchange', route);
+  addEventListener('load', () => setTimeout(() => scrollTo(0, 0), 0));   // undo the browser's jump to #page on first load
   // Light / dark: remembered per browser. With no choice saved, admins follow the device and client logins start light.
   const THEME_KEY = 'pulse-theme';
   const savedTheme = () => { try { return localStorage.getItem(THEME_KEY); } catch (e) { return null; } };
