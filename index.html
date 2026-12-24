@@ -984,6 +984,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     X.utils.book_append_sheet(wb, sheet(inv.issues, [['PC name', (r) => r.hostname, 18], ['Problem', (r) => r.title, 34], ['Level', (r) => r.severity === 'red' ? 'Critical' : 'Important', 10], ['Status', (r) => r.status, 10],
       ['Detected', (r) => d(r.detected_at), 18], ['Closed', (r) => d(r.closed_at), 18], ['Closed by', (r) => r.closed_by || '', 10], ['Cause', (r) => r.cause || '', 14], ['Fix note', (r) => r.fix_note || '', 30], ['Times', (r) => r.times || '', 7]]), 'Issues');
     X.writeFile(wb, `Pulse inventory ${inv.client.replace(/[^A-Za-z0-9 .-]/g, '')} ${new Date().toISOString().slice(0, 10)}.xlsx`);
+    await rpc('portal_client_mark_exported', {p_name: c.name});   // unlocks Delete permanently for an offboarded client
     return inv;
   }
 
@@ -1031,7 +1032,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
         row.append(f); n.focus();
       });
       const exp = el('button', 'btn', 'Export inventory'); exp.type = 'button';
-      exp.addEventListener('click', async () => { exp.disabled = true; try { const inv = await exportInventory(c); clMsg(`Inventory for ${c.display_name} downloaded: ${inv.pcs.length} PCs, ${inv.software.length} software entries, ${inv.issues.length} issues.`, 'ok'); } catch (e) { clMsg('Could not export: ' + e.message, 'err'); } finally { exp.disabled = false; } });
+      exp.addEventListener('click', async () => { exp.disabled = true; try { const inv = await exportInventory(c); clMsg(`Inventory for ${c.display_name} downloaded: ${inv.pcs.length} PCs, ${inv.software.length} software entries, ${inv.issues.length} issues.`, 'ok'); if (c.offboarded_at) loadClients(); } catch (e) { clMsg('Could not export: ' + e.message, 'err'); } finally { exp.disabled = false; } });
       if (c.offboarded_at) {
         row.classList.add('off');
         h.append(el('span', 'st amber', 'Offboarded ' + new Date(c.offboarded_at).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'})));
@@ -1046,7 +1047,10 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
           if (typed === null) return;
           try { const r = await rpc('portal_client_delete', {p_name: c.name, p_confirm: typed}); clMsg(`${r.name} and its ${r.pcs_deleted} PCs were deleted.`, 'ok'); await refreshClientMenu(); loadClients(); } catch (e) { clMsg('Not deleted: ' + e.message, 'err'); }
         });
+        const exported = c.inventory_exported_at && new Date(c.inventory_exported_at) >= new Date(new Date(c.offboarded_at).getTime() - 10 * 60e3);
+        if (!exported) { del.disabled = true; del.title = 'Download the inventory first (Export inventory)'; }
         acts.replaceChildren(exp, re, del);
+        if (!exported) acts.append(el('span', 'cl-c', 'Delete unlocks once the inventory has been downloaded.'));
         logins.querySelectorAll('button').forEach((b) => b.remove());
       } else {
         const off = el('button', 'btn danger', 'Offboard'); off.type = 'button';
