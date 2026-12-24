@@ -377,7 +377,11 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     <section id="settings" hidden>
       <h2 class="dup-h">Settings</h2>
       <p class="note">Only administrators see this page.</p>
-      <div class="card setc" id="clients-card">
+      <div class="card setc" id="alerts-card">
+        <h3>Telegram alerts</h3>
+        <p class="note" id="al-policy" style="margin:0">Loading…</p>
+      </div>
+      <div class="card setc" id="clients-card" style="margin-top:12px">
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h3>Clients</h3><button type="button" class="btn primary" id="cl-new">New client</button></div>
         <p class="note">Each client gets its own key file. To install a PC: put <b>pulse-enroll.key</b> in the same folder as <b>Pulse-Agent-v0.4-Setup.exe</b> (in your Drive folder) and run the .exe as administrator. The PC joins that client.</p>
         <form id="cl-form" hidden class="clform">
@@ -1033,6 +1037,24 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     } catch (err) { clMsg('Could not create the client: ' + err.message, 'err'); }
     finally { $('cf-save').disabled = false; }
   });
+
+  async function loadAlertPolicy() {
+    const p = $('al-policy'); if (!p || !(ME && ME.admin)) return;
+    try {
+      const a = await rpc('portal_alert_policy');
+      if (!a) { p.textContent = 'Telegram alerts are not set up.'; return; }
+      const names = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], days = (a.office_days || []).slice().sort();
+      const dayTxt = days.join(',') === '1,2,3,4,5' ? 'Monday to Friday' : days.map((d) => names[d]).join(', ');
+      p.replaceChildren();
+      const ul = el('ul', 'rsn');
+      ul.append(el('li', '', 'Critical alerts go out at once, any time of day or night.'),
+        el('li', '', `Important alerts go out at once during office hours (${dayTxt}, ${a.office_start} to ${a.office_end} Singapore time).`),
+        el('li', '', `Outside office hours, important alerts are held for the morning summary, sent every day at ${a.summary_time}. It lists what came in overnight and everything still open, by client.`));
+      p.append(ul);
+      if (a.held_now) p.append(el('p', 'note', `${a.held_now} alert${a.held_now === 1 ? ' is' : 's are'} waiting for the next morning summary.`));
+      if (!a.enabled) p.append(el('p', 'wmsg err', 'Telegram alerts are switched off.'));
+    } catch (e) { p.textContent = 'Could not load alert settings: ' + e.message; }
+  }
 
   async function loadWarrantyLog() {
     const tb = $('wlog-rows'); if (!tb || !(ME && ME.admin)) return;
@@ -1830,7 +1852,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     for (const a of navLinks) a.classList.toggle('on', a.getAttribute('href') === '#' + page);
     if (data && data.devices && data.devices.length) render();   // charts measure their width, so draw once visible
     renderBrand();
-    if (page === 'settings') { loadWarrantyLog(); loadClients(); }
+    if (page === 'settings') { loadWarrantyLog(); loadClients(); loadAlertPolicy(); }
     const fn = afterRoute; afterRoute = null;
     // The browser also jumps to the element named in the address; go back to the top after it does.
     if (fn) requestAnimationFrame(fn); else { scrollTo(0, 0); requestAnimationFrame(() => scrollTo(0, 0)); }
