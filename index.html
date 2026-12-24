@@ -1047,9 +1047,9 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       const dayTxt = days.join(',') === '1,2,3,4,5' ? 'Monday to Friday' : days.map((d) => names[d]).join(', ');
       p.replaceChildren();
       const ul = el('ul', 'rsn'); ul.style.fontSize = '14px'; ul.style.color = 'var(--ink)'; ul.style.display = 'grid'; ul.style.gap = '4px';
-      ul.append(el('li', '', 'Critical alerts go out at once, any time of day or night.'),
-        el('li', '', `Important alerts go out at once during office hours (${dayTxt}, ${a.office_start} to ${a.office_end} Singapore time).`),
-        el('li', '', `Outside office hours, important alerts are held for the morning summary, sent every day at ${a.summary_time}. It lists what came in overnight and everything still open, by client.`));
+      ul.append(el('li', '', `During office hours (${dayTxt}, ${a.office_start} to ${a.office_end} Singapore time), every alert goes out at once, critical and important.`),
+        el('li', '', `Outside office hours, every alert waits for the morning summary, sent every day at ${a.summary_time}. Nobody is woken at night: these are endpoints, not servers.`),
+        el('li', '', 'The summary lists what came in overnight, critical first, and everything still open by client.'));
       p.append(ul);
       if (a.held_now) p.append(el('p', 'note', `${a.held_now} alert${a.held_now === 1 ? ' is' : 's are'} waiting for the next morning summary.`));
       if (!a.enabled) p.append(el('p', 'wmsg err', 'Telegram alerts are switched off.'));
