@@ -406,6 +406,13 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     .pv i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:middle;background:var(--ok)}
     .pv[data-s=amber] i{background:var(--warn)}.pv[data-s=red] i{background:var(--bad)}.pv[data-s=none] i{background:var(--line)}
     .pv small{color:var(--muted);margin-left:4px}
+    .bco{margin:0 0 12px}.bco:last-child{margin-bottom:0}
+    .bco h4{margin:0 0 4px;font-size:14px;color:var(--ink)}
+    .btyp{font-size:13px;color:var(--muted);margin:0 0 6px}
+    .bout{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+    .bout li{border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:8px;padding:8px 10px;font-size:14px}
+    .bout li b{color:var(--ink)}.bout li span{display:block;color:var(--muted);font-size:13px}
+    .otag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:600;background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
     .pspark{display:block;width:100%;max-width:520px;height:auto}
     .pspark text{fill:var(--muted);font-size:11px}
     @media(max-width:600px){.ptbl td.pv::before{content:attr(data-l) ": ";color:var(--muted);font-size:13px}}
@@ -414,6 +421,9 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       <h2>Performance</h2>
       <p class="note">Last 7 days, from every check-in. Worst endpoints first. Tap a PC for its last 24 hours and the apps using the most memory.</p>
       <div class="pstats" id="perf-stats"></div>
+      <div class="card" id="base-card" style="margin-bottom:12px"><h3 style="margin:0 0 2px;font-size:16px">Compared with the rest of the office</h3>
+        <p class="note" style="margin:0 0 8px">Each company's typical PC is the middle value (median) of its endpoints. A PC is an outlier when it boots 1.5 times slower and at least 20 seconds slower, uses 20 points more memory or CPU, or scores 15 DEX points lower than the typical PC. Needs at least 3 PCs per company.</p>
+        <div id="base-body"></div></div>
       <div class="card"><div class="scroll"><table class="stack ptbl"><thead><tr><th>PC</th><th>CPU avg / peak</th><th>Memory avg / peak</th><th>Disk C: free</th><th>Boot time</th><th>Up since restart</th></tr></thead><tbody id="perf-rows"></tbody></table></div>
       <p class="note" style="margin:8px 0 0">Amber and red: CPU average over 50% / 70%, memory average over 70% / 85%, disk C: under 20% / 10% free, boot over 60 / 120 seconds, no restart for over 7 / 14 days.</p></div>
     </section>
@@ -1120,6 +1130,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       const worst = Object.values(g).reduce((w, x) => (RANK[x] ?? -1) > (RANK[w] ?? -1) ? x : w, 'green');
       return {...r, g, worst};
     }).sort((a, b) => (RANK[b.worst] - RANK[a.worst]) || ((b.mem_avg ?? 0) - (a.mem_avg ?? 0)) || String(a.hostname).localeCompare(String(b.hostname)));
+    const outl = renderBaseline(rows);
     const st = $('perf-stats'); st.replaceChildren();
     const avg = (k) => { const v = rows.map((r) => r[k]).filter((x) => x !== null && x !== undefined); return v.length ? Math.round(v.reduce((a, x) => a + Number(x), 0) / v.length) : null; };
     const stat = (big, small) => { const d = el('div', 'pstat'); d.append(el('b', '', big), el('span', '', small)); st.append(d); };
@@ -1137,6 +1148,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       const tr = el('tr', 'crow');
       const pcTd = el('td'); const btn = el('button', 'crow-btn'); btn.type = 'button'; btn.setAttribute('aria-expanded', String(perfOpen.has(r.hostname)));
       btn.append(el('span', 'chev'), el('span', '', r.hostname)); pcTd.append(btn);
+      if (outl.has(r.hostname)) { const t = el('span', 'otag', 'Outlier'); t.title = outl.get(r.hostname).join('; '); pcTd.append(t); }
       tr.append(pcTd,
         cell('CPU', r.g.cpu, r.cpu_avg === null ? '–' : r.cpu_avg + '%', r.cpu_peak === null ? '' : '/ ' + Math.round(r.cpu_peak) + '%'),
         cell('Memory', r.g.mem, r.mem_avg === null ? '–' : r.mem_avg + '%', r.mem_peak === null ? '' : '/ ' + Math.round(r.mem_peak) + '%'),
@@ -1159,6 +1171,42 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       btn.addEventListener('click', () => { const open = !perfOpen.has(r.hostname); if (open) perfOpen.add(r.hostname); else perfOpen.delete(r.hostname); dtr.hidden = !open; btn.setAttribute('aria-expanded', String(open)); });
       tb.append(tr, dtr);
     }
+  }
+  // Baseline: per company, the median PC; flag PCs clearly worse than it. Returns Map hostname -> reasons.
+  const median = (a) => { const v = a.filter((x) => x !== null && x !== undefined && Number.isFinite(Number(x))).map(Number).sort((x, y) => x - y); if (!v.length) return null; const m = Math.floor(v.length / 2); return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+  function renderBaseline(rows) {
+    const out = new Map();
+    const body = $('base-body'); body.replaceChildren();
+    const brands = (ME && ME.brands) || [];
+    const dn = (c) => (brands.find((b) => b.name === c) || {}).display_name || c;
+    const score = new Map((data.scores.current || []).map((x) => [x.hostname, x.score]));
+    const byClient = new Map();
+    for (const r of rows) { if (!byClient.has(r.client)) byClient.set(r.client, []); byClient.get(r.client).push({...r, dex: score.get(r.hostname)}); }
+    if (!byClient.size) { body.append(el('p', 'empty', 'No performance data yet.')); return out; }
+    for (const [client, list] of byClient) {
+      const box = el('div', 'bco'); box.append(el('h4', '', dn(client)));
+      if (list.length < 3) { box.append(el('p', 'btyp', `${list.length} PC${list.length === 1 ? '' : 's'} so far. The comparison starts once 3 or more have checked in.`)); body.append(box); continue; }
+      const m = {boot: median(list.map((x) => x.boot_s)), mem: median(list.map((x) => x.mem_avg)), cpu: median(list.map((x) => x.cpu_avg)), dex: median(list.map((x) => x.dex))};
+      box.append(el('p', 'btyp', 'Typical PC: ' + [m.boot !== null ? `boots in ${Math.round(m.boot)} s` : null, m.mem !== null ? `memory ${Math.round(m.mem)}%` : null, m.cpu !== null ? `CPU ${Math.round(m.cpu)}%` : null, m.dex !== null ? `DEX ${Math.round(m.dex)}` : null].filter(Boolean).join(' · ') + ` (${list.length} PCs)`));
+      const flagged = [];
+      for (const r of list) {
+        const why = [];
+        if (m.boot && r.boot_s && r.boot_s >= m.boot * 1.5 && r.boot_s - m.boot >= 20) why.push(`boots in ${Math.round(r.boot_s)} s, ${(r.boot_s / m.boot).toFixed(1)} times the typical ${Math.round(m.boot)} s`);
+        if (m.mem !== null && r.mem_avg !== null && r.mem_avg - m.mem >= 20) why.push(`memory ${r.mem_avg}%, ${Math.round(r.mem_avg - m.mem)} points above typical`);
+        if (m.cpu !== null && r.cpu_avg !== null && r.cpu_avg - m.cpu >= 20) why.push(`CPU ${r.cpu_avg}%, ${Math.round(r.cpu_avg - m.cpu)} points above typical`);
+        if (m.dex !== null && r.dex !== null && r.dex !== undefined && m.dex - r.dex >= 15) why.push(`DEX ${r.dex}, ${Math.round(m.dex - r.dex)} points below typical`);
+        if (why.length) { out.set(r.hostname, why); flagged.push({r, why}); }
+      }
+      if (!flagged.length) box.append(el('p', 'btyp', 'No outliers: every PC is close to the typical one.'));
+      else {
+        flagged.sort((a, b) => b.why.length - a.why.length);
+        const ul = el('ul', 'bout');
+        for (const {r, why} of flagged) { const li = el('li'); li.append(el('b', '', r.hostname), el('span', '', why.join(' · ') + (r.ram_gb ? ` · ${Math.round(r.ram_gb)} GB RAM` : ''))); ul.append(li); }
+        box.append(ul);
+      }
+      body.append(box);
+    }
+    return out;
   }
   function sparkline(series) {
     const ns = 'http://www.w3.org/2000/svg';
