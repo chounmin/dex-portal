@@ -499,7 +499,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       const [devices, alerts, trend, stability, devsw, events, scores, compliance, issues, sentiment] = await Promise.all(
         [rpc('portal_devices'), rpc('portal_alerts', {p_days: 7}), rpc('portal_trend'), rpc('portal_stability'),
          rpc('portal_device_software'), rpc('portal_events', {p_days: tlDays}), rpc('portal_scores', {p_days: 30}), rpc('portal_compliance'),
-         rpc('portal_issues'), rpc('portal_sentiment', {p_days: 35})]);
+         rpc('portal_issues'), rpc('portal_sentiment', {p_days: 31})]);
       data = {devices, alerts, trend, stability, devsw, events, scores, compliance, issues, sentiment};
       $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
       render();
@@ -651,12 +651,13 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       if (!hostSet.has(x.hostname) || x.score === null || x.score === undefined) continue;
       if (!byDay.has(x.day)) byDay.set(x.day, []); byDay.get(x.day).push(Number(x.score));
     }
-    const dex = [...byDay.entries()].map(([d, v]) => ({t: +new Date(d + 'T12:00:00+08:00'), v: Math.round(v.reduce((a, b) => a + b, 0) / v.length)})).sort((a, b) => a.t - b.t);
-    const sent = ((data.sentiment && data.sentiment.weeks) || []).map((w) => ({t: +new Date(w.week + 'T12:00:00+08:00') + 3 * 86400e3, v: Number(w.avg) * 20, raw: Number(w.avg), n: w.n})).filter((p) => p.t <= Date.now() + 86400e3);
+    // Both lines share the same 30-day window.
+    const winEnd = Date.now(), winStart = winEnd - 30 * 86400e3;
+    const dex = [...byDay.entries()].map(([d, v]) => ({t: +new Date(d + 'T12:00:00+08:00'), v: Math.round(v.reduce((a, b) => a + b, 0) / v.length)})).sort((a, b) => a.t - b.t).filter((p) => p.t >= winStart);
+    const sent = ((data.sentiment && data.sentiment.weeks) || []).map((w) => ({t: +new Date(w.week + 'T12:00:00+08:00') + 3 * 86400e3, v: Number(w.avg) * 20, raw: Number(w.avg), n: w.n})).filter((p) => p.t >= winStart && p.t <= winEnd + 86400e3);
     if (!dex.length && !sent.length) { box.append(el('p', 'empty', 'The first daily score is saved within the hour.')); return; }
-    const all = [...dex, ...sent];
-    let t0 = Math.min(...all.map((p) => p.t)), t1 = Math.max(...all.map((p) => p.t), Date.now());
-    if (t0 === t1) { t0 -= 86400e3; t1 += 86400e3; }
+    const t0 = winStart, t1 = winEnd;
+    for (const p of sent) p.t = Math.min(p.t, winEnd);
     const W = Math.max(280, box.clientWidth || 500), H = 220, m = {t: 10, r: 34, b: 26, l: 38};
     const X = (t) => m.l + ((t - t0) / (t1 - t0)) * (W - m.l - m.r);
     const Y = (v) => m.t + (1 - v / 100) * (H - m.t - m.b);
