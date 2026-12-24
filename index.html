@@ -367,6 +367,8 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     .clrow .cl-c{font-size:13px;color:var(--muted)}
     .clrow .cl-a{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
     .clrow .cl-a .btn{min-height:34px;padding:4px 12px;font-size:13px}
+    .clrow.off{opacity:.75;background:var(--bg)}
+    .clrow .btn.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
     .lchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 10px;font-size:13px}
     .lchip button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:15px;line-height:1;padding:2px 6px}
     .lchip button:hover{color:var(--bad)}
@@ -967,6 +969,24 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
   const clMsg = (t, cls) => { const m = $('cl-msg'); m.className = 'wmsg' + (cls ? ' ' + cls : ''); m.replaceChildren(); if (t instanceof Node) m.append(t); else m.textContent = t || ''; };
+  async function exportInventory(c) {
+    const inv = await rpc('portal_client_inventory', {p_name: c.name});
+    const X = await loadXlsx();
+    const d = (v) => v ? new Date(v).toLocaleString(undefined, {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
+    const sheet = (rows, cols) => { const ws = X.utils.aoa_to_sheet([cols.map((x) => x[0]), ...rows.map((r) => cols.map((x) => x[1](r)))]); ws['!cols'] = cols.map((x) => ({wch: x[2] || 16})); return ws; };
+    const wb = X.utils.book_new();
+    X.utils.book_append_sheet(wb, sheet(inv.pcs, [['PC name', (r) => r.hostname, 18], ['Serial', (r) => r.serial || '', 20], ['Make', (r) => r.manufacturer || '', 14], ['Model', (r) => r.model || '', 26],
+      ['Processor', (r) => r.cpu || '', 30], ['RAM (GB)', (r) => r.ram_gb ? Number(r.ram_gb) : '', 9], ['Windows', (r) => r.os || '', 34], ['C: size (GB)', (r) => r.disk_c_gb ? Number(r.disk_c_gb) : '', 11],
+      ['C: free (GB)', (r) => r.disk_c_free_gb ? Number(r.disk_c_free_gb) : '', 11], ['Last user', (r) => r.last_user || '', 20], ['Agent', (r) => r.agent_version || '', 8],
+      ['First seen', (r) => d(r.first_seen), 18], ['Last check-in', (r) => d(r.last_seen), 18]]), 'PCs');
+    X.utils.book_append_sheet(wb, sheet(inv.software, [['PC name', (r) => r.hostname, 18], ['App', (r) => r.name, 40], ['Version', (r) => r.version || '', 18], ['Publisher', (r) => r.publisher || '', 28], ['First seen', (r) => d(r.first_seen), 18]]), 'Software');
+    X.utils.book_append_sheet(wb, sheet(inv.warranty, [['PC name', (r) => r.hostname, 18], ['Purchase date', (r) => r.purchase_date || '', 14], ['Warranty end', (r) => r.warranty_end || '', 14], ['Vendor', (r) => r.vendor || '', 12], ['Note', (r) => r.note || '', 30]]), 'Warranty');
+    X.utils.book_append_sheet(wb, sheet(inv.issues, [['PC name', (r) => r.hostname, 18], ['Problem', (r) => r.title, 34], ['Level', (r) => r.severity === 'red' ? 'Critical' : 'Important', 10], ['Status', (r) => r.status, 10],
+      ['Detected', (r) => d(r.detected_at), 18], ['Closed', (r) => d(r.closed_at), 18], ['Closed by', (r) => r.closed_by || '', 10], ['Cause', (r) => r.cause || '', 14], ['Fix note', (r) => r.fix_note || '', 30], ['Times', (r) => r.times || '', 7]]), 'Issues');
+    X.writeFile(wb, `Pulse inventory ${inv.client.replace(/[^A-Za-z0-9 .-]/g, '')} ${new Date().toISOString().slice(0, 10)}.xlsx`);
+    return inv;
+  }
+
   async function loadClients() {
     const box = $('cl-list'); if (!box || !(ME && ME.admin)) return;
     let list = [];
@@ -1010,9 +1030,47 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
           catch (err) { clMsg('Could not save: ' + err.message, 'err'); sv.disabled = false; } });
         row.append(f); n.focus();
       });
-      acts.append(key, ed); row.append(acts);
+      const exp = el('button', 'btn', 'Export inventory'); exp.type = 'button';
+      exp.addEventListener('click', async () => { exp.disabled = true; try { const inv = await exportInventory(c); clMsg(`Inventory for ${c.display_name} downloaded: ${inv.pcs.length} PCs, ${inv.software.length} software entries, ${inv.issues.length} issues.`, 'ok'); } catch (e) { clMsg('Could not export: ' + e.message, 'err'); } finally { exp.disabled = false; } });
+      if (c.offboarded_at) {
+        row.classList.add('off');
+        h.append(el('span', 'st amber', 'Offboarded ' + new Date(c.offboarded_at).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'})));
+        const re = el('button', 'btn', 'Reactivate'); re.type = 'button';
+        re.addEventListener('click', async () => {
+          if (!confirm(`Reactivate ${c.display_name}?\n\nTheir portal logins come back and their PCs start reporting again at their next check-in. Make a new key file for any new installs.`)) return;
+          try { const r = await rpc('portal_client_reactivate', {p_name: c.name}); clMsg(`${c.display_name} is active again; ${r.logins_restored} login${r.logins_restored === 1 ? '' : 's'} restored.`, 'ok'); await refreshClientMenu(); loadClients(); load(); } catch (e) { clMsg('Could not reactivate: ' + e.message, 'err'); }
+        });
+        const del = el('button', 'btn danger', 'Delete permanently'); del.type = 'button';
+        del.addEventListener('click', async () => {
+          const typed = prompt(`This permanently deletes ${c.display_name}: all ${c.pcs} PCs, their history, issues, warranty dates and survey answers. It cannot be undone.\n\nExport the inventory first if you need it.\n\nType the company name to confirm:`);
+          if (typed === null) return;
+          try { const r = await rpc('portal_client_delete', {p_name: c.name, p_confirm: typed}); clMsg(`${r.name} and its ${r.pcs_deleted} PCs were deleted.`, 'ok'); await refreshClientMenu(); loadClients(); } catch (e) { clMsg('Not deleted: ' + e.message, 'err'); }
+        });
+        acts.replaceChildren(exp, re, del);
+        logins.querySelectorAll('button').forEach((b) => b.remove());
+      } else {
+        const off = el('button', 'btn danger', 'Offboard'); off.type = 'button';
+        off.addEventListener('click', async () => {
+          if (!confirm(`Offboard ${c.display_name}?\n\nFirst, their inventory downloads as an Excel file. Then:\n• their portal logins are removed\n• their key file stops working for new installs\n• their ${c.pcs} PC${c.pcs === 1 ? '' : 's'} stop collecting at the next check-in\n• their open issues are closed, and they leave the dashboards and the morning summary\n\nYou can reactivate them later. To remove the agent from their PCs, run Pulse-Agent-Remove.cmd on each.`)) return;
+          off.disabled = true;
+          try {
+            const inv = await exportInventory(c);
+            const r = await rpc('portal_client_offboard', {p_name: c.name});
+            clMsg(`${c.display_name} offboarded. Inventory downloaded (${inv.pcs.length} PCs). ${r.logins_removed} login${r.logins_removed === 1 ? '' : 's'} removed, ${r.issues_closed} open issue${r.issues_closed === 1 ? '' : 's'} closed, ${r.pcs_paused} PC${r.pcs_paused === 1 ? '' : 's'} paused.`, 'ok');
+            await refreshClientMenu(); loadClients(); load();
+          } catch (e) { clMsg('Not offboarded: ' + e.message, 'err'); off.disabled = false; }
+        });
+        acts.append(key, ed, exp, off);
+      }
+      row.append(acts);
       box.append(row);
     }
+  }
+  async function refreshClientMenu() {
+    ME = await rpc('portal_me'); const sel = $('client'); const cur = sel.value;
+    const dn = (cc) => ((ME.brands || []).find((b) => b.name === cc) || {}).display_name || cc;
+    sel.replaceChildren(new Option(ME.clients.length > 1 ? 'All companies' : dn(ME.clients[0]), ''), ...(ME.clients.length > 1 ? ME.clients.map((cc) => new Option(dn(cc), cc)) : []));
+    sel.hidden = ME.clients.length < 2; sel.value = [...sel.options].some((o) => o.value === cur) ? cur : '';
   }
   $('cl-new').addEventListener('click', () => { $('cl-form').hidden = false; $('cf-name').focus(); });
   $('cf-cancel').addEventListener('click', () => { $('cl-form').hidden = true; $('cl-form').reset(); });
@@ -1029,10 +1087,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
       const msg = el('span'); msg.append(`${r.name} is set up, and its key file has downloaded as pulse-enroll.key. Next: copy it next to Pulse-Agent-v0.4-Setup.exe on each PC and run the .exe as administrator.`);
       if (login) msg.append(` ${login.toLowerCase()} can sign in once added as a Google test user (until the sign-in is published).`);
       clMsg(msg, 'ok');
-      ME = await rpc('portal_me'); const sel = $('client'); const cur = sel.value;
-      const dn = (cc) => ((ME.brands || []).find((b) => b.name === cc) || {}).display_name || cc;
-      sel.replaceChildren(new Option(ME.clients.length > 1 ? 'All companies' : dn(ME.clients[0]), ''), ...(ME.clients.length > 1 ? ME.clients.map((cc) => new Option(dn(cc), cc)) : []));
-      sel.hidden = ME.clients.length < 2; sel.value = cur;
+      await refreshClientMenu();
       loadClients();
     } catch (err) { clMsg('Could not create the client: ' + err.message, 'err'); }
     finally { $('cf-save').disabled = false; }
