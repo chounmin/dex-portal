@@ -308,14 +308,10 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     </style>
     <section>
       <h2>Trends</h2>
-      <p class="note">The DEX score by day, then memory and CPU as hourly averages over the last 24 hours. Sustained memory above 90% usually means a restart or more RAM is needed.</p>
-      <div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 2px;font-size:16px">DEX score, last 30 days</h3>
+      <p class="note">The DEX score by day. Each PC's current CPU and memory use is on its card under Endpoints.</p>
+      <div class="card"><h3 style="margin:0 0 2px;font-size:16px">DEX score, last 30 days</h3>
         <p class="note" style="margin:0 0 6px">Saved once a day per PC. Stability counts 35, speed 25, health 20, security 20.</p>
         <div class="chart" id="ch-score"></div></div>
-      <div class="two">
-        <div class="card"><h3 style="margin:0 0 6px;font-size:16px">Memory in use</h3><div class="chart" id="ch-mem"></div></div>
-        <div class="card"><h3 style="margin:0 0 6px;font-size:16px">CPU in use</h3><div class="chart" id="ch-cpu"></div></div>
-      </div>
     </section>
 
     <style>
@@ -550,8 +546,6 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
       const n = devs.filter((d) => d.state === k).length; if (n) epm.append(el('span', 'st ' + cls, `${n} ${lbl}`));
     }
     const hosts = new Set(devs.map((d) => d.hostname));
-    drawChart($('ch-mem'), 'mem_pct', 'Memory in use', data.trend.filter((t) => hosts.has(t.hostname)));
-    drawChart($('ch-cpu'), 'cpu_pct', 'CPU in use', data.trend.filter((t) => hosts.has(t.hostname)));
     renderStability();
     renderAlerts(data.alerts.filter((a) => !c || a.client === c));
     renderTimeline();
