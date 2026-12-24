@@ -355,6 +355,21 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     .wmsg{min-height:1.4em;font-size:14px}
     .wmsg.err{color:var(--bad)}.wmsg.ok{color:var(--ok)}
     .linkbtn{border:0;background:none;padding:0 0 0 6px;color:var(--teal);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline}
+    .clform{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px 14px;margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+    .clform label{display:grid;gap:4px;font-size:13px;font-weight:500;color:var(--muted)}
+    .clform .wide{grid-column:1/-1}
+    .clform input,.clrow input{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+    .cl-list{display:grid;gap:10px;margin-top:6px}
+    .clrow{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:6px}
+    .clrow .cl-h{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline}
+    .clrow .cl-h b{font-size:15px;color:var(--ink)}
+    .clrow .cl-h span{font-size:13px;color:var(--muted)}
+    .clrow .cl-c{font-size:13px;color:var(--muted)}
+    .clrow .cl-a{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .clrow .cl-a .btn{min-height:34px;padding:4px 12px;font-size:13px}
+    .lchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 10px;font-size:13px}
+    .lchip button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:15px;line-height:1;padding:2px 6px}
+    .lchip button:hover{color:var(--bad)}
     #wdlg form{display:grid;gap:10px;min-width:min(90vw,360px)}
     #wdlg label{font-size:14px;font-weight:500;display:grid;gap:4px}
     #wdlg input{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
@@ -362,7 +377,22 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     <section id="settings" hidden>
       <h2 class="dup-h">Settings</h2>
       <p class="note">Only administrators see this page.</p>
-      <div class="card setc">
+      <div class="card setc" id="clients-card">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h3>Clients</h3><button type="button" class="btn primary" id="cl-new">New client</button></div>
+        <p class="note">Each client gets its own key file. To install a PC: put <b>pulse-enroll.key</b> in the same folder as <b>Pulse-Agent-v0.4-Setup.exe</b> (in your Drive folder) and run the .exe as administrator. The PC joins that client.</p>
+        <form id="cl-form" hidden class="clform">
+          <label>Company name<input id="cf-name" required maxlength="60" placeholder="e.g. Acme Trading"></label>
+          <label>Contact person<input id="cf-cname" maxlength="100"></label>
+          <label>Contact email<input id="cf-cemail" type="email" maxlength="200"></label>
+          <label>Contact phone<input id="cf-cphone" maxlength="40"></label>
+          <label class="wide">Notes<input id="cf-notes" maxlength="300" placeholder="e.g. 12 PCs, office in Ubi, IT contact is Mr Tan"></label>
+          <label class="wide">Portal login for the client (optional)<input id="cf-login" type="email" maxlength="200" placeholder="their Google or Google Workspace email"></label>
+          <div class="wide setrow" style="margin:0"><button type="submit" class="btn primary" id="cf-save">Create client and download key file</button><button type="button" class="btn" id="cf-cancel">Cancel</button></div>
+        </form>
+        <p class="wmsg" id="cl-msg" role="status"></p>
+        <div class="cl-list" id="cl-list"></div>
+      </div>
+      <div class="card setc" style="margin-top:12px">
         <h3>Warranty dates</h3>
         <p class="note">Download the sheet: every PC is listed with its name, serial and model, plus any dates already saved. Fill in the purchase date and warranty end (as 2027-03-31 or 31/03/2027), then upload it. You see what will change before anything is saved. Rows are matched by company and PC name, so a PC with a placeholder serial still matches.</p>
         <div class="setrow">
@@ -925,6 +955,84 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return {ok: false, v: `${d}/${mo}/${y}`};
     return {ok: true, v: dt.toISOString().slice(0, 10)};
   }
+
+  // ---- Clients: create a client, download its key file, manage its logins (admins only).
+  function downloadKeyFile(client, key) {
+    const body = JSON.stringify({client, enroll_key: key, created: new Date().toISOString(), note: 'Keep private. Put this file next to Pulse-Agent-v0.4-Setup.exe and run the .exe as administrator.'}, null, 2);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], {type: 'application/json'})); a.download = 'pulse-enroll.key';
+    document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  const clMsg = (t, cls) => { const m = $('cl-msg'); m.className = 'wmsg' + (cls ? ' ' + cls : ''); m.replaceChildren(); if (t instanceof Node) m.append(t); else m.textContent = t || ''; };
+  async function loadClients() {
+    const box = $('cl-list'); if (!box || !(ME && ME.admin)) return;
+    let list = [];
+    try { list = await rpc('portal_clients'); } catch (e) { clMsg('Could not load clients: ' + e.message, 'err'); return; }
+    box.replaceChildren();
+    for (const c of list) {
+      const row = el('div', 'clrow');
+      const h = el('div', 'cl-h'); h.append(el('b', '', c.display_name + (c.demo && !/demo/i.test(c.display_name) ? ' (demo)' : '')), el('span', '', `${c.pcs} PC${c.pcs === 1 ? '' : 's'}${c.pcs ? ` · ${c.online} online` : ''} · since ${new Date(c.created_at).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'})}`));
+      row.append(h);
+      const contact = [c.contact_name, c.contact_email, c.contact_phone].filter(Boolean).join(' · ');
+      if (contact || c.notes) row.append(el('div', 'cl-c', [contact, c.notes].filter(Boolean).join(' — ')));
+      const logins = el('div', 'cl-a'); logins.append(el('span', 'cl-c', 'Portal logins:'));
+      if (!c.logins.length) logins.append(el('span', 'cl-c', 'none'));
+      for (const em of c.logins) {
+        const chip = el('span', 'lchip', em); const x = el('button', '', '×'); x.type = 'button'; x.title = 'Remove ' + em; x.setAttribute('aria-label', 'Remove login ' + em);
+        x.addEventListener('click', async () => { if (!confirm(`Remove the portal login ${em} from ${c.display_name}? They will no longer be able to sign in.`)) return;
+          try { await rpc('portal_login_remove', {p_email: em}); clMsg(`Removed ${em}.`, 'ok'); loadClients(); } catch (e) { clMsg('Could not remove: ' + e.message, 'err'); } });
+        chip.append(x); logins.append(chip);
+      }
+      const add = el('button', 'btn', 'Add login'); add.type = 'button';
+      add.addEventListener('click', async () => { const em = prompt(`Google or Google Workspace email for a ${c.display_name} login:`); if (!em) return;
+        try { await rpc('portal_login_add', {p_email: em, p_client: c.name}); clMsg(`Added ${em.trim().toLowerCase()}. If Google sign-in is still in testing, also add it as a test user in Google Cloud.`, 'ok'); loadClients(); } catch (e) { clMsg('Could not add: ' + e.message, 'err'); } });
+      logins.append(add);
+      row.append(logins);
+      const acts = el('div', 'cl-a');
+      const key = el('button', 'btn', 'New key file'); key.type = 'button';
+      key.addEventListener('click', async () => {
+        if (!confirm(`Make a new key file for ${c.display_name}?\n\nPCs already installed keep working. Any older key file for this client stops working for new installs.`)) return;
+        try { const r = await rpc('portal_client_new_key', {p_name: c.name}); downloadKeyFile(c.display_name, r.enroll_key); clMsg(`New key file for ${c.display_name} downloaded as pulse-enroll.key. Older key files for this client no longer work.`, 'ok'); } catch (e) { clMsg('Could not make a key: ' + e.message, 'err'); }
+      });
+      const ed = el('button', 'btn', 'Edit details'); ed.type = 'button';
+      ed.addEventListener('click', () => {
+        if (row.querySelector('.clform')) return;
+        const f = el('form', 'clform');
+        const inp = (lbl, v, wide) => { const l = el('label', wide ? 'wide' : ''); l.append(lbl); const i = el('input'); i.value = v || ''; l.append(i); f.append(l); return i; };
+        const n = inp('Contact person', c.contact_name), e2 = inp('Contact email', c.contact_email), ph = inp('Contact phone', c.contact_phone), no = inp('Notes', c.notes, true);
+        const bar = el('div', 'wide setrow'); bar.style.margin = '0'; const sv = el('button', 'btn primary', 'Save'); sv.type = 'submit'; const cx = el('button', 'btn', 'Cancel'); cx.type = 'button'; bar.append(sv, cx); f.append(bar);
+        cx.addEventListener('click', () => f.remove());
+        f.addEventListener('submit', async (ev) => { ev.preventDefault(); sv.disabled = true;
+          try { await rpc('portal_client_update', {p_name: c.name, p_contact_name: n.value, p_contact_email: e2.value, p_contact_phone: ph.value, p_notes: no.value}); clMsg(`Saved ${c.display_name}.`, 'ok'); loadClients(); }
+          catch (err) { clMsg('Could not save: ' + err.message, 'err'); sv.disabled = false; } });
+        row.append(f); n.focus();
+      });
+      acts.append(key, ed); row.append(acts);
+      box.append(row);
+    }
+  }
+  $('cl-new').addEventListener('click', () => { $('cl-form').hidden = false; $('cf-name').focus(); });
+  $('cf-cancel').addEventListener('click', () => { $('cl-form').hidden = true; $('cl-form').reset(); });
+  $('cl-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = $('cf-name').value.trim();
+    if (!/^[A-Za-z0-9][A-Za-z0-9 .-]{1,59}$/.test(name)) { clMsg('Company name: 2 to 60 letters, numbers, spaces, dots or dashes.', 'err'); return; }
+    $('cf-save').disabled = true;
+    try {
+      const login = $('cf-login').value.trim();
+      const r = await rpc('portal_client_create', {p_display: name, p_contact_name: $('cf-cname').value, p_contact_email: $('cf-cemail').value, p_contact_phone: $('cf-cphone').value, p_notes: $('cf-notes').value, p_login_email: login});
+      downloadKeyFile(r.name, r.enroll_key);
+      $('cl-form').hidden = true; $('cl-form').reset();
+      const msg = el('span'); msg.append(`${r.name} is set up, and its key file has downloaded as pulse-enroll.key. Next: copy it next to Pulse-Agent-v0.4-Setup.exe on each PC and run the .exe as administrator.`);
+      if (login) msg.append(` ${login.toLowerCase()} can sign in once added as a Google test user (until the sign-in is published).`);
+      clMsg(msg, 'ok');
+      ME = await rpc('portal_me'); const sel = $('client'); const cur = sel.value;
+      const dn = (cc) => ((ME.brands || []).find((b) => b.name === cc) || {}).display_name || cc;
+      sel.replaceChildren(new Option(ME.clients.length > 1 ? 'All companies' : dn(ME.clients[0]), ''), ...(ME.clients.length > 1 ? ME.clients.map((cc) => new Option(dn(cc), cc)) : []));
+      sel.hidden = ME.clients.length < 2; sel.value = cur;
+      loadClients();
+    } catch (err) { clMsg('Could not create the client: ' + err.message, 'err'); }
+    finally { $('cf-save').disabled = false; }
+  });
 
   async function loadWarrantyLog() {
     const tb = $('wlog-rows'); if (!tb || !(ME && ME.admin)) return;
@@ -1722,7 +1830,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.005em;margin:0 0 4px}.note{co
     for (const a of navLinks) a.classList.toggle('on', a.getAttribute('href') === '#' + page);
     if (data && data.devices && data.devices.length) render();   // charts measure their width, so draw once visible
     renderBrand();
-    if (page === 'settings') loadWarrantyLog();
+    if (page === 'settings') { loadWarrantyLog(); loadClients(); }
     const fn = afterRoute; afterRoute = null;
     // The browser also jumps to the element named in the address; go back to the top after it does.
     if (fn) requestAnimationFrame(fn); else { scrollTo(0, 0); requestAnimationFrame(() => scrollTo(0, 0)); }
