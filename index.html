@@ -184,6 +184,9 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     .crow-btn[aria-expanded=true] .chev{transform:rotate(45deg)}
     .cdet td{background:var(--bg)}
     .cout{font-size:13px;color:var(--muted);margin-left:8px;white-space:nowrap}
+    .ttip{position:absolute;z-index:5;width:min(300px,90vw);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:10px 12px;font-size:13px;line-height:1.45;pointer-events:none}
+    .ttip b{display:block;font-size:14px;margin-bottom:2px}.ttip .bad{color:var(--bad);font-weight:500}
+    .ttip .tt-h{margin-top:6px;font-weight:500}.ttip ul{margin:2px 0 0;padding-left:18px}
     .cdl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 16px;margin:4px 0 6px;font-size:14px}
     .cdl dt{color:var(--muted)}.cdl dd{margin:0}
     @media (max-width:640px){.cdl{grid-template-columns:1fr}.cdl dd{margin-bottom:6px}}
@@ -496,11 +499,11 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
   async function load() {
     $('refresh').disabled = true;
     try {
-      const [devices, alerts, trend, stability, devsw, events, scores, compliance, issues, sentiment] = await Promise.all(
+      const [devices, alerts, trend, stability, devsw, events, scores, compliance, issues, sentiment, weekEvents] = await Promise.all(
         [rpc('portal_devices'), rpc('portal_alerts', {p_days: 7}), rpc('portal_trend'), rpc('portal_stability'),
          rpc('portal_device_software'), rpc('portal_events', {p_days: tlDays}), rpc('portal_scores', {p_days: 30}), rpc('portal_compliance'),
-         rpc('portal_issues'), rpc('portal_sentiment', {p_days: 31})]);
-      data = {devices, alerts, trend, stability, devsw, events, scores, compliance, issues, sentiment};
+         rpc('portal_issues'), rpc('portal_sentiment', {p_days: 31}), rpc('portal_week_events', {p_days: 35})]);
+      data = {devices, alerts, trend, stability, devsw, events, scores, compliance, issues, sentiment, weekEvents};
       $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
       render();
     } catch (e) {
@@ -646,6 +649,8 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
 
   function drawTrend(box, hostSet) {
     box.replaceChildren();
+    box.style.position = 'relative';
+    const tip = el('div', 'ttip'); tip.hidden = true; tip.setAttribute('role', 'status');
     const byDay = new Map();
     for (const x of (data.scores.history || [])) {
       if (!hostSet.has(x.hostname) || x.score === null || x.score === undefined) continue;
@@ -697,17 +702,48 @@ h2{font-size:20px;font-weight:800;margin:0 0 4px}.note{color:var(--muted);font-s
     }
     if (sent.length) {
       add('polyline', {points: sent.map((p) => `${X(p.t)},${Y(p.v)}`).join(' '), fill: 'none', stroke: '#8a4fbf', 'stroke-width': 2.5, 'stroke-dasharray': '7 5'});
+      const wkEv = new Map(((data.weekEvents) || []).map((w) => [w.week, w]));
       for (const p of sent) {
         const x = X(p.t), y = Y(p.v);
         const c = p.flag
           ? add('circle', {cx: x, cy: y, r: 6, fill: 'var(--bad)', stroke: 'var(--panel)', 'stroke-width': 1.5})
           : add('circle', {cx: x, cy: y, r: 4.5, fill: 'var(--panel)', stroke: '#8a4fbf', 'stroke-width': 2.5});
-        const wk = new Date(p.wk).toLocaleDateString(undefined, {day: 'numeric', month: 'short'});
-        c.append(Object.assign(document.createElementNS(ns, 'title'), {textContent: `Week of ${wk}: user rating ${p.raw.toFixed(1)} / 5 from ${p.n} answer${p.n === 1 ? '' : 's'}` + (p.dex !== null ? `. Average DEX ${p.dex}, gap ${p.gap} points` + (p.flag ? ': users feel worse than the PCs look.' : '.') : '')}));
+        const hit = add('circle', {cx: x, cy: y, r: 14, fill: 'transparent', tabindex: 0, role: 'button', style: 'cursor:pointer'});
+        const wkKey = new Date(p.wk + 8 * 3600e3).toISOString().slice(0, 10);
+        const ev = wkEv.get(wkKey);
+        const wkLabel = new Date(p.wk).toLocaleDateString(undefined, {day: 'numeric', month: 'short'});
+        hit.setAttribute('aria-label', `Week of ${wkLabel}: user rating ${p.raw.toFixed(1)}. Show details.`);
+        const show = () => {
+          tip.replaceChildren();
+          tip.append(el('b', '', `Week of ${wkLabel}`));
+          tip.append(el('div', '', `User rating ${p.raw.toFixed(1)} / 5 from ${p.n} answer${p.n === 1 ? '' : 's'}`));
+          if (p.dex !== null) { const d = el('div', p.flag ? 'bad' : '', `Average DEX ${p.dex} · gap ${p.gap} points` + (p.flag ? ' (over 20)' : '')); tip.append(d); }
+          const cr = ev ? ev.crashes : 0, hg = ev ? ev.hangs : 0, bs = ev ? ev.bluescreens : 0;
+          tip.append(el('div', 'tt-h', 'Problems that week'));
+          if (!cr && !hg && !bs) tip.append(el('div', '', p.flag ? 'No crashes or freezes recorded, so the cause may be something the agent does not measure, like the network or an app being slow.' : 'No crashes or freezes recorded.'));
+          else {
+            tip.append(el('div', '', `${cr} app crash${cr === 1 ? '' : 'es'} · ${hg} freeze${hg === 1 ? '' : 's'}` + (bs ? ` · ${bs} blue screen${bs === 1 ? '' : 's'}` : '')));
+            const ul = el('ul');
+            for (const t of (ev.top || [])) ul.append(el('li', '', `${t.app} ${t.kind === 'crash' ? 'crashed' : t.kind === 'hang' ? 'froze' : ''} ${t.n}×` + (t.pcs > 1 ? ` on ${t.pcs} PCs` : '')));
+            tip.append(ul);
+          }
+          const br = box.getBoundingClientRect(), cr2 = c.getBoundingClientRect();
+          tip.hidden = false;
+          const tw = tip.offsetWidth;
+          let left = cr2.left - br.left + cr2.width / 2 - tw / 2;
+          left = Math.max(0, Math.min(left, br.width - tw));
+          tip.style.left = left + 'px';
+          tip.style.top = (cr2.top - br.top + cr2.height + 8) + 'px';
+        };
+        const hide = () => { tip.hidden = true; };
+        hit.addEventListener('mouseenter', show); hit.addEventListener('focus', show);
+        hit.addEventListener('mouseleave', hide); hit.addEventListener('blur', hide);
+        hit.addEventListener('click', (e) => { e.stopPropagation(); if (tip.hidden) show(); else hide(); });
+        hit.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
         if (p.flag) add('text', {x: x + 9, y: y + 4, fill: 'var(--bad)', 'font-weight': 700}, `gap ${p.gap}`);
       }
     }
-    box.append(svg);
+    box.append(svg, tip);
     const lg = el('div', 'legend');
     const a = el('span', '', 'Average DEX score'); a.style.setProperty('--k', '#0d7680');
     const b = el('span', '', 'User rating, 1 to 5'); b.style.setProperty('--k', '#8a4fbf');
